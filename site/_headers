@@ -1,0 +1,2 @@
+# Cloudflare Pages custom headers. Copied into dist/ by vite.config.ts.
+# Empty for now: single-threaded game builds don't need COOP/COEP.

@@ -1,0 +1,59 @@
+{
+  "name": "TODO: your name",
+  "resume": "/resume.pdf",
+  "work": [
+    {
+      "role": "TODO: role",
+      "org": "TODO: organization",
+      "dates": "TODO: dates",
+      "summary": "TODO: one-line summary"
+    }
+  ],
+  "links": [
+    {
+      "label": "TODO: e.g. GitHub",
+      "url": "https://example.com"
+    }
+  ],
+  "games": [
+    {
+      "title": "TODO: game title",
+      "slug": "example-game",
+      "summary": "TODO: one-line summary"
+    }
+  ],
+  "areas": [
+    {
+      "id": "area-1",
+      "title": "TODO",
+      "pos": [
+        -16,
+        -8
+      ]
+    },
+    {
+      "id": "area-2",
+      "title": "TODO",
+      "pos": [
+        14,
+        -10
+      ]
+    },
+    {
+      "id": "area-3",
+      "title": "TODO",
+      "pos": [
+        -12,
+        10
+      ]
+    },
+    {
+      "id": "area-4",
+      "title": "TODO",
+      "pos": [
+        16,
+        8
+      ]
+    }
+  ]
+}

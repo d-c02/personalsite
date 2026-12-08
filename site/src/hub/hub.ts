@@ -1,0 +1,290 @@
+// Island hub: camera orbits the island from the side, with sky and sun behind;
+// drag to rotate, click an area to swing it to the front and zoom in, click
+// the sun or moon to switch between day and night. Sprites are upright planes
+// that turn on Y to face the camera.
+import * as THREE from "three";
+import type { Area } from "../content";
+import { createClouds } from "./clouds";
+import { createDistant } from "./distant";
+import { createSea, createSky } from "./horizon";
+import { TEXELS_PER_UNIT } from "./pixels";
+import { sheet, showFrame, type Sheet } from "./sheet";
+import { loadNightMap, nightState, nightify, type NightMap } from "./night";
+import { ISLAND_FONT, loadFont, textLabel } from "./text";
+import { createWaves } from "./waves";
+import { createWind } from "./wind";
+
+const ORBIT_RADIUS = 75; // overview distance; pulled back further if the island doesn't fit the width
+const ZOOM_RADIUS = 16;
+const ORBIT_PITCH = THREE.MathUtils.degToRad(6); // low enough to see the horizon
+const FOV = 30;
+const DRAG_RAD_PER_PX = 0.008;
+const DRAG_THRESHOLD_PX = 5;
+// Sun and moon direction: degrees above the horizon, and clockwise from
+// straight ahead at the start. Both rise and set in the same spot.
+const SUN_ELEVATION_DEG = 4.5;
+const MOON_ELEVATION_DEG = 4.5;
+const SKY_AZIMUTH_DEG = 10;
+const SKY_AROUND = Math.PI - THREE.MathUtils.degToRad(SKY_AZIMUTH_DEG); // as an angle round the island
+const SET_DEG = -8; // fully below the horizon
+// Day ↔ night runs in three steps of this many seconds each:
+// sun sets, scene changes, moon rises (and the reverse).
+const STEP_SECONDS = 1.2;
+const BOIL_MS = 250; // line-boil frame time, matching the hand-animated sprites
+const BOIL_FRAMES = 2; // frames in each animated sprite sheet
+const loader = new THREE.TextureLoader();
+
+async function texture(url: string) {
+  const t = await loader.loadAsync(url);
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Plane sized to its texture at TEXELS_PER_UNIT, swapping to night colours with `night`. */
+function plane(t: THREE.Texture, night: NightMap) {
+  const geometry = new THREE.PlaneGeometry(t.image.width / TEXELS_PER_UNIT, t.image.height / TEXELS_PER_UNIT);
+  return new THREE.Mesh(geometry, nightify(new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5 }), night));
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+const clamp01 = (t: number) => THREE.MathUtils.clamp(t, 0, 1);
+
+/** Shortest signed angle from a to b. */
+const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelect: (a: Area) => void) {
+  const renderer = new THREE.WebGLRenderer({ canvas });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.localClippingEnabled = true; // waves sink below the waterline
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 30000);
+
+  const animated = (name: string) => texture(`/sprites/${name}.png`).then((t) => sheet(t, BOIL_FRAMES));
+  // Night maps, by the name of the art they belong to.
+  const nightNames = ["horizon", "water", "wave", "island", "cloud", "ship", "wind", "text", ...areas.map((a) => a.id)];
+  const nightMaps = Promise.all(nightNames.map(loadNightMap)).then((m) => Object.fromEntries(nightNames.map((n, i) => [n, m[i]])));
+  const [font, horizonTex, stars, islandTex, water, sunSheet, moonSheet, wave, cloud, ship, birds, ...areaTex] = await Promise.all([
+    loadFont(ISLAND_FONT),
+    texture("/sprites/horizon.png"),
+    animated("stars"),
+    texture("/sprites/island.png"),
+    animated("water"),
+    animated("sun"),
+    animated("moon"),
+    animated("wave"),
+    animated("cloud"),
+    animated("ship"),
+    animated("birds"),
+    ...areas.map((a) => texture(`/sprites/${a.id}.png`)),
+  ]);
+  const night = await nightMaps;
+
+  // Flat layers are painted back to front instead of depth-tested, so they
+  // can't z-fight: sky, sun and moon, sea, island. Sprites draw after.
+  const backdrop = createSky(camera, horizonTex, stars, night.horizon);
+  water.texture.wrapS = water.texture.wrapT = THREE.RepeatWrapping;
+  water.texture.generateMipmaps = true; // averaged far off; see createSea
+  water.texture.minFilter = THREE.NearestMipmapLinearFilter; // crisp within a level; see createSea
+  const sea = createSea(camera, water, TEXELS_PER_UNIT, night.water);
+  const island = plane(islandTex, night.island);
+  const islandMat = island.material as THREE.MeshBasicMaterial;
+  islandMat.depthTest = islandMat.depthWrite = false;
+  island.rotation.x = -Math.PI / 2;
+
+  // Sun and moon: fixed in a world direction, like the sky, kept SUN_DISTANCE
+  // from the camera so they never get nearer or further. Cut off at the
+  // horizon (camera eye level) as they set. Their own colours, never swapped.
+  const SUN_DISTANCE = ORBIT_RADIUS; // same pixel scale as the island at full view
+  const horizonClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const body = (s: Sheet) =>
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(s.width / TEXELS_PER_UNIT, s.height / TEXELS_PER_UNIT),
+      new THREE.MeshBasicMaterial({ map: s.texture, alphaTest: 0.5, depthTest: false, depthWrite: false, clippingPlanes: [horizonClip] }),
+    );
+  const sun = body(sunSheet);
+  const moon = body(moonSheet);
+  const skyDir = new THREE.Vector3();
+  const placeBody = (m: THREE.Mesh, elevationDeg: number) => {
+    skyDir.setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(90 - elevationDeg),
+      SKY_AROUND,
+    );
+    m.position.copy(camera.position).addScaledVector(skyDir, SUN_DISTANCE);
+    m.lookAt(camera.position);
+  };
+  // 0 = day … 3 = night: sun sets (0–1), scene changes (1–2), moon rises (2–3).
+  let sky = 0;
+  let skyGoal = 0;
+
+  [backdrop, sun, moon, sea, island].forEach((m, i) => (m.renderOrder = i - 5));
+  scene.add(backdrop, sun, moon, sea, island);
+
+  const waves = createWaves(
+    wave.texture,
+    { w: wave.width / TEXELS_PER_UNIT, h: wave.height / TEXELS_PER_UNIT },
+    { halfX: islandTex.image.width / TEXELS_PER_UNIT / 2, halfZ: islandTex.image.height / TEXELS_PER_UNIT / 2 },
+  );
+  scene.add(waves.group);
+
+  const clouds = createClouds(
+    cloud.texture,
+    { w: cloud.width / TEXELS_PER_UNIT, h: cloud.height / TEXELS_PER_UNIT },
+    SUN_DISTANCE,
+  );
+  scene.add(clouds.group);
+
+  const sizeOf = (s: Sheet) => ({ w: s.width / TEXELS_PER_UNIT, h: s.height / TEXELS_PER_UNIT });
+  const distant = createDistant(
+    { sheet: ship.texture, size: sizeOf(ship) },
+    { sheet: birds.texture, size: sizeOf(birds) },
+    SKY_AROUND,
+    SUN_DISTANCE,
+  );
+  scene.add(distant.group);
+  nightify(distant.shipMaterial, night.ship); // the birds stay dark
+
+  const wind = createWind(night.wind);
+  scene.add(wind.group);
+
+  nightify(waves.material, night.wave);
+  nightify(clouds.material, night.cloud);
+  // Sprite sheets that cycle through hand-drawn frames for a line boil.
+  const boiling = [sunSheet, moonSheet, wave, cloud, ship, birds, water, stars];
+
+  const sprites = areas.map((a, i) => {
+    const m = plane(areaTex[i], night[a.id]);
+    m.position.set(a.pos[0], (m.geometry as THREE.PlaneGeometry).parameters.height / 2, a.pos[1]);
+    m.userData.area = a;
+    scene.add(m);
+    return m;
+  });
+  // Title labels float above their sprites and turn with them.
+  sprites.forEach((m, i) => {
+    const label = textLabel(areas[i].title, font, night.text);
+    const h = (m.geometry as THREE.PlaneGeometry).parameters.height;
+    label.position.y = h / 2 + (label.geometry as THREE.PlaneGeometry).parameters.height / 2 + 0.25;
+    label.userData.area = areas[i];
+    m.add(label);
+  });
+
+  // Orbit state, each eased toward its goal: angle around the island, distance,
+  // and the point looked at (island centre, or the focused area when zoomed).
+  const cur = { yaw: 0, radius: ORBIT_RADIUS, center: new THREE.Vector3() };
+  const goal = { yaw: 0, radius: ORBIT_RADIUS, center: new THREE.Vector3() };
+  const place = () => {
+    const { yaw, radius, center } = cur;
+    const flat = radius * Math.cos(ORBIT_PITCH);
+    camera.position.set(Math.sin(yaw) * flat, radius * Math.sin(ORBIT_PITCH), Math.cos(yaw) * flat).add(center);
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    for (const s of sprites) s.rotation.y = yaw;
+    horizonClip.constant = -camera.position.y;
+    placeBody(sun, THREE.MathUtils.lerp(SUN_ELEVATION_DEG, SET_DEG, ease(clamp01(sky))));
+    placeBody(moon, THREE.MathUtils.lerp(SET_DEG, MOON_ELEVATION_DEG, ease(clamp01(sky - 2))));
+    nightState.nightProgress.value = clamp01(sky - 1);
+    clouds.update(camera.position);
+    distant.update(performance.now() / 1000, camera.position);
+  };
+
+  // Overview distance: ORBIT_RADIUS, or further on narrow screens so the island fits.
+  const islandSize = new THREE.Box3().setFromObject(island).getSize(new THREE.Vector3());
+  let overview = ORBIT_RADIUS;
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    const halfHFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.aspect);
+    const fit = (islandSize.x * 0.55) / Math.tan(halfHFov) + islandSize.z / 2;
+    if (goal.radius === overview) goal.radius = cur.radius = Math.max(ORBIT_RADIUS, fit);
+    overview = Math.max(ORBIT_RADIUS, fit);
+    // Night dither cells match the sun's pixels on screen.
+    const halfH = SUN_DISTANCE * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    nightState.nightCellPx.value = Math.max(1, canvas.height / (2 * halfH * TEXELS_PER_UNIT));
+    sea.material.uniforms.pixelRad.value = (nightState.nightCellPx.value * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / canvas.height;
+  };
+  addEventListener("resize", resize);
+  resize();
+  place();
+
+  const ray = new THREE.Raycaster();
+  const aim = (e: PointerEvent) =>
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  const areaAt = (e: PointerEvent) => (aim(e), ray.intersectObjects(sprites)[0]?.object.userData.area as Area | undefined);
+  /** Whether the pointer is on the sun or moon, above the horizon. */
+  const bodyAt = (e: PointerEvent) => (
+    aim(e), ray.intersectObjects([sun, moon]).some((hit) => hit.point.y > camera.position.y)
+  );
+
+  const shipAt = (e: PointerEvent) => (aim(e), distant.shipAt(ray));
+
+  // Drag horizontally to rotate.
+  let drag: { x: number; lastX: number; moved: boolean } | null = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, lastX: e.clientX, moved: false };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return void (canvas.style.cursor = areaAt(e) || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
+    if (!drag.moved && Math.abs(e.clientX - drag.x) < DRAG_THRESHOLD_PX) return;
+    drag.moved = true;
+    canvas.style.cursor = "grabbing";
+    cur.yaw = goal.yaw = cur.yaw - (e.clientX - drag.lastX) * DRAG_RAD_PER_PX;
+    drag.lastX = e.clientX;
+    place();
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (drag && !drag.moved) {
+      const a = areaAt(e);
+      if (a) focus(a.id);
+      else if (bodyAt(e)) skyGoal = skyGoal ? 0 : 3; // clicking mid-change turns it back
+      else if (shipAt(e)) distant.turnShip();
+    }
+    drag = null;
+  });
+  canvas.addEventListener("pointercancel", () => (drag = null));
+
+  /** Swing round so the area is at the front, and zoom in on it. */
+  function focus(id: string) {
+    const i = areas.findIndex((a) => a.id === id);
+    if (i < 0) return;
+    const a = areas[i];
+    goal.yaw = cur.yaw + angleTo(cur.yaw, Math.atan2(a.pos[0], a.pos[1]));
+    goal.radius = ZOOM_RADIUS;
+    goal.center.copy(sprites[i].position);
+    onSelect(a);
+  }
+
+  /** Zoom back out to the whole island. */
+  function unfocus() {
+    goal.radius = overview;
+    goal.center.set(0, 0, 0);
+  }
+
+  const clock = new THREE.Clock();
+  const frame = () => {
+    const dt = clock.getDelta();
+    const k = 1 - Math.exp(-dt * 6);
+    if (!drag) cur.yaw += (goal.yaw - cur.yaw) * k;
+    cur.radius += (goal.radius - cur.radius) * k;
+    cur.center.lerp(goal.center, k);
+    sky += THREE.MathUtils.clamp(skyGoal - sky, -dt / STEP_SECONDS, dt / STEP_SECONDS);
+    place();
+    waves.update(performance.now() / 1000, cur.yaw);
+    wind.update(performance.now() / 1000, camera.position);
+    const tick = Math.floor(performance.now() / BOIL_MS);
+    for (const s of boiling) showFrame(s, tick);
+    renderer.render(scene, camera);
+  };
+
+  return {
+    focus,
+    unfocus,
+    setActive: (on: boolean) => {
+      clock.getDelta();
+      renderer.setAnimationLoop(on ? frame : null);
+    },
+  };
+}
