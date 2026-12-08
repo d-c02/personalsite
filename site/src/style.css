@@ -89,3 +89,16 @@ body.island #plain-view { display: none; }
   white-space: nowrap;
 }
 .market-hit:hover .market-tip, .market-hit:focus-visible .market-tip { display: block; }
+
+/* Fish caught (see hub/fish.ts), once there is one. */
+.fish-count {
+  position: fixed;
+  z-index: 1;
+  top: 1rem;
+  left: 1rem;
+  margin: 0;
+  color: #45283c; /* same as the island labels */
+  font: 1.75rem label, sans-serif;
+  pointer-events: none;
+}
+.fish-count[hidden], body:not(.island) .fish-count { display: none; }

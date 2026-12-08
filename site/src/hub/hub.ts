@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { Area, SiteContent } from "../content";
 import { createClouds } from "./clouds";
 import { createDistant } from "./distant";
+import { createFish } from "./fish";
 import { groundOf, scatter, sightZones, type Clearing, type SightTarget } from "./scatter";
 import { createSea, createSky } from "./horizon";
 import { createLighthouse } from "./lighthouse";
@@ -76,9 +77,9 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
 
   const animated = (name: string) => texture(`/sprites/${name}.png`).then((t) => sheet(t, BOIL_FRAMES));
   // Night maps, by the name of the art they belong to.
-  const nightNames = ["horizon", "water", "wave", "island", "cloud", "ship", "grass", "shell", "palm", "bush", "lighthouse", "wind", "text", ...areas.map((a) => a.id)];
+  const nightNames = ["horizon", "water", "wave", "island", "cloud", "ship", "grass", "shell", "palm", "bush", "lighthouse", "fish", "wind", "text", ...areas.map((a) => a.id)];
   const nightMaps = Promise.all(nightNames.map(loadNightMap)).then((m) => Object.fromEntries(nightNames.map((n, i) => [n, m[i]])));
-  const [font, horizonTex, stars, islandTex, water, sunSheet, moonSheet, wave, cloud, ship, birds, grassSheet, shells, palms, bushes, ...areaTex] = await Promise.all([
+  const [font, horizonTex, stars, islandTex, water, sunSheet, moonSheet, wave, cloud, ship, birds, grassSheet, fishSheet, puffSheet, shells, palms, bushes, ...areaTex] = await Promise.all([
     loadFont(ISLAND_FONT),
     texture("/sprites/horizon.png"),
     animated("stars"),
@@ -91,6 +92,8 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     animated("ship"),
     animated("birds"),
     animated("grass"),
+    animated("fish"),
+    texture("/sprites/puff.png").then((t) => sheet(t, t.image.height / t.image.width)), // square frames, played once
     Promise.all(KINDS.map((i) => animated(`shell-${i}`))),
     Promise.all(KINDS.map((i) => animated(`palm-${i}`))),
     Promise.all(KINDS.map((i) => animated(`bush-${i}`))),
@@ -166,6 +169,24 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   const wind = createWind(night.wind);
   scene.add(wind.group);
 
+  // Caught fish are counted on screen, from the first one on, and kept in localStorage.
+  const fishCount = document.createElement("p");
+  fishCount.className = "fish-count";
+  document.body.append(fishCount);
+  let caught = Number(localStorage.getItem("fish-caught") ?? 0);
+  const showCaught = () => {
+    fishCount.textContent = `Fish caught: ${caught}`;
+    fishCount.hidden = caught === 0;
+  };
+  showCaught();
+  const fish = createFish(fishSheet, puffSheet, { halfX: islandTex.image.width / TEXELS_PER_UNIT / 2, halfZ: islandTex.image.height / TEXELS_PER_UNIT / 2 }, () => {
+    caught++;
+    localStorage.setItem("fish-caught", String(caught));
+    showCaught();
+  });
+  scene.add(fish.group);
+  fish.materials.forEach((m) => nightify(m, night.fish));
+
   nightify(waves.material, night.wave);
   nightify(clouds.material, night.cloud);
 
@@ -204,7 +225,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   scene.add(lighthouse.group);
 
   // Sprite sheets that cycle through hand-drawn frames for a line boil.
-  const boiling = [sunSheet, moonSheet, wave, cloud, ship, birds, grassSheet, ...shells, ...palms, ...bushes, water, stars]
+  const boiling = [sunSheet, moonSheet, wave, fishSheet, cloud, ship, birds, grassSheet, ...shells, ...palms, ...bushes, water, stars]
     .concat(market?.sheets ?? [], lighthouse.sheets);
 
   // Scattered over the island, clear of the areas (the market is bigger) and the lighthouse.
@@ -287,6 +308,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   );
 
   const shipAt = (e: PointerEvent) => (aim(e), distant.shipAt(ray));
+  const fishAt = (e: PointerEvent) => (aim(e), fish.fishAt(ray));
 
   // Drag horizontally to rotate.
   let drag: { x: number; lastX: number; moved: boolean } | null = null;
@@ -298,7 +320,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     if (!drag) {
       const hovered = areaAt(e);
       labels.forEach((l, i) => (l.visible = areas[i] === hovered && !focused));
-      return void (canvas.style.cursor = hovered || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
+      return void (canvas.style.cursor = hovered || fishAt(e) || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
     }
     if (!drag.moved && Math.abs(e.clientX - drag.x) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
@@ -310,7 +332,8 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   canvas.addEventListener("pointerup", (e) => {
     if (drag && !drag.moved) {
       const a = areaAt(e);
-      if (a) focus(a.id);
+      if (fishAt(e)) fish.catchFish(); // in the sea in front, so nothing is in front of it
+      else if (a) focus(a.id);
       else if (bodyAt(e)) skyGoal = skyGoal ? 0 : 3; // clicking mid-change turns it back
       else if (shipAt(e)) distant.turnShip();
     }
@@ -356,6 +379,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     const f = focused ? areas.findIndex((a) => a.id === focused) : -1;
     sight.update(cur.yaw, camera.position, f >= 0 ? sightTargets[f] : null, dt);
     waves.update(performance.now() / 1000, cur.yaw);
+    fish.update(performance.now() / 1000, cur.yaw, camera, focused !== null);
     wind.update(performance.now() / 1000, camera.position);
     const tick = Math.floor(performance.now() / BOIL_MS);
     for (const s of boiling) showFrame(s, tick);
