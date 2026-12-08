@@ -1,10 +1,7 @@
 // Renders content.json to static HTML at build time, so the plain view is in
 // the served HTML itself (readable by crawlers, ATS, link previews, no-JS).
 
-import { gameUrl, type SiteContent } from "./content";
-
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+import { escapeHtml as esc, gameUrl, markdown, type SiteContent } from "./content";
 
 export function renderPlain(c: SiteContent): string {
   const work = c.work
@@ -37,6 +34,10 @@ export function renderPlain(c: SiteContent): string {
       <h1>${esc(c.name)}</h1>
       <p><a href="${esc(c.resume)}">Resume (PDF)</a></p>
     </header>
+    <section>
+      <h2>About</h2>
+      ${markdown(c.about)}
+    </section>
     <section>
       <h2>Work history</h2>
       <ul>${work}</ul>

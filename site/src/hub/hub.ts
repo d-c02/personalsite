@@ -3,10 +3,13 @@
 // the sun or moon to switch between day and night. Sprites are upright planes
 // that turn on Y to face the camera.
 import * as THREE from "three";
-import type { Area } from "../content";
+import type { Area, SiteContent } from "../content";
 import { createClouds } from "./clouds";
 import { createDistant } from "./distant";
+import { groundOf, scatter, sightZones, type Clearing, type SightTarget } from "./scatter";
 import { createSea, createSky } from "./horizon";
+import { createLighthouse } from "./lighthouse";
+import { createMarket, MARKET_AREA } from "./market";
 import { TEXELS_PER_UNIT } from "./pixels";
 import { sheet, showFrame, type Sheet } from "./sheet";
 import { loadNightMap, nightState, nightify, type NightMap } from "./night";
@@ -15,7 +18,7 @@ import { createWaves } from "./waves";
 import { createWind } from "./wind";
 
 const ORBIT_RADIUS = 75; // overview distance; pulled back further if the island doesn't fit the width
-const ZOOM_RADIUS = 16;
+const ZOOM_FILL = 0.9; // zoomed in, the area's sprite fills this much of the screen
 const ORBIT_PITCH = THREE.MathUtils.degToRad(6); // low enough to see the horizon
 const FOV = 30;
 const DRAG_RAD_PER_PX = 0.008;
@@ -32,6 +35,11 @@ const SET_DEG = -8; // fully below the horizon
 const STEP_SECONDS = 1.2;
 const BOIL_MS = 250; // line-boil frame time, matching the hand-animated sprites
 const BOIL_FRAMES = 2; // frames in each animated sprite sheet
+const LIGHTHOUSE_CLEAR = 3.8; // nothing scattered inside the lighthouse base
+const LIGHTHOUSE_RING = 9; // extra undergrowth within this of the island centre
+const AREA_SHOWN = 0.5; // foliage may hide an area only below this share of its middle height (0.5: its bottom quarter)
+const PALM_TRUNK = 0.5; // half width at the base, for keeping palms out of the areas' way
+const KINDS = [1, 2, 3, 4]; // palm-<n>, bush-<n> and shell-<n> sprites
 const loader = new THREE.TextureLoader();
 
 async function texture(url: string) {
@@ -41,6 +49,10 @@ async function texture(url: string) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** Area view when zoomed in: `center` (in the area's own space) and the size to frame, either all
+ * of it on screen (`cover` false) or filling the screen (`cover` true, overflow cut off). */
+export type AreaView = { center: THREE.Vector3; w: number; h: number; cover: boolean };
 
 /** Plane sized to its texture at TEXELS_PER_UNIT, swapping to night colours with `night`. */
 function plane(t: THREE.Texture, night: NightMap) {
@@ -54,7 +66,8 @@ const clamp01 = (t: number) => THREE.MathUtils.clamp(t, 0, 1);
 /** Shortest signed angle from a to b. */
 const angleTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelect: (a: Area) => void) {
+export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, onSelect: (a: Area | null) => void) {
+  const areas = content.areas;
   const renderer = new THREE.WebGLRenderer({ canvas });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.localClippingEnabled = true; // waves sink below the waterline
@@ -63,9 +76,9 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
 
   const animated = (name: string) => texture(`/sprites/${name}.png`).then((t) => sheet(t, BOIL_FRAMES));
   // Night maps, by the name of the art they belong to.
-  const nightNames = ["horizon", "water", "wave", "island", "cloud", "ship", "wind", "text", ...areas.map((a) => a.id)];
+  const nightNames = ["horizon", "water", "wave", "island", "cloud", "ship", "grass", "shell", "palm", "bush", "lighthouse", "wind", "text", ...areas.map((a) => a.id)];
   const nightMaps = Promise.all(nightNames.map(loadNightMap)).then((m) => Object.fromEntries(nightNames.map((n, i) => [n, m[i]])));
-  const [font, horizonTex, stars, islandTex, water, sunSheet, moonSheet, wave, cloud, ship, birds, ...areaTex] = await Promise.all([
+  const [font, horizonTex, stars, islandTex, water, sunSheet, moonSheet, wave, cloud, ship, birds, grassSheet, shells, palms, bushes, ...areaTex] = await Promise.all([
     loadFont(ISLAND_FONT),
     texture("/sprites/horizon.png"),
     animated("stars"),
@@ -77,7 +90,11 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     animated("cloud"),
     animated("ship"),
     animated("birds"),
-    ...areas.map((a) => texture(`/sprites/${a.id}.png`)),
+    animated("grass"),
+    Promise.all(KINDS.map((i) => animated(`shell-${i}`))),
+    Promise.all(KINDS.map((i) => animated(`palm-${i}`))),
+    Promise.all(KINDS.map((i) => animated(`bush-${i}`))),
+    ...areas.map((a) => (a.id === MARKET_AREA ? null : texture(`/sprites/${a.id}.png`))),
   ]);
   const night = await nightMaps;
 
@@ -151,24 +168,68 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
 
   nightify(waves.material, night.wave);
   nightify(clouds.material, night.cloud);
-  // Sprite sheets that cycle through hand-drawn frames for a line boil.
-  const boiling = [sunSheet, moonSheet, wave, cloud, ship, birds, water, stars];
 
-  const sprites = areas.map((a, i) => {
-    const m = plane(areaTex[i], night[a.id]);
-    m.position.set(a.pos[0], (m.geometry as THREE.PlaneGeometry).parameters.height / 2, a.pos[1]);
+  const market = areas.some((a) => a.id === MARKET_AREA)
+    ? await createMarket(content.about, content.links, night[MARKET_AREA], texture, unfocus)
+    : null;
+  // Areas stand on the ground and turn to face the camera: a single sprite, or
+  // (the market) a group of pieces.
+  const sprites: THREE.Object3D[] = areas.map((a, i) => {
+    let m: THREE.Object3D;
+    if (a.id === MARKET_AREA) m = market!.group;
+    else {
+      const p = plane(areaTex[i]!, night[a.id]);
+      const { width, height } = p.geometry.parameters;
+      p.geometry.translate(0, height / 2, 0);
+      p.userData.view = { center: new THREE.Vector3(0, height / 2, 0), w: width, h: height, cover: false } satisfies AreaView;
+      m = p;
+    }
+    m.position.set(a.pos[0], 0, a.pos[1]);
     m.userData.area = a;
     scene.add(m);
     return m;
   });
-  // Title labels float above their sprites and turn with them.
-  sprites.forEach((m, i) => {
+  // Title labels float above their areas and turn with them, shown while hovered.
+  const labels = sprites.map((m, i) => {
     const label = textLabel(areas[i].title, font, night.text);
-    const h = (m.geometry as THREE.PlaneGeometry).parameters.height;
-    label.position.y = h / 2 + (label.geometry as THREE.PlaneGeometry).parameters.height / 2 + 0.25;
-    label.userData.area = areas[i];
+    const top = new THREE.Box3().setFromObject(m).max.y;
+    label.position.y = top + (label.geometry as THREE.PlaneGeometry).parameters.height / 2 + 0.25;
+    label.visible = false;
     m.add(label);
+    return label;
   });
+  let focused: string | null = null;
+
+  const lighthouse = await createLighthouse(texture, night.lighthouse);
+  scene.add(lighthouse.group);
+
+  // Sprite sheets that cycle through hand-drawn frames for a line boil.
+  const boiling = [sunSheet, moonSheet, wave, cloud, ship, birds, grassSheet, ...shells, ...palms, ...bushes, water, stars]
+    .concat(market?.sheets ?? [], lighthouse.sheets);
+
+  // Scattered over the island, clear of the areas (the market is bigger) and the lighthouse.
+  const ground = groundOf(islandTex);
+  const clearOf = (area: number, market: number): Clearing[] => [
+    ...areas.map((a) => ({ pos: a.pos, r: a.id === MARKET_AREA ? market : area })),
+    { pos: [0, 0], r: LIGHTHOUSE_CLEAR },
+  ];
+  const scattered = [
+    scatter([grassSheet], ground, night.grass, { count: 90, on: "#6abe30", seed: 5, keepClear: clearOf(2.5, 7) }),
+    scatter(shells, ground, night.shell, { count: 40, on: "#eec39a", seed: 8, spacing: 1.2 }),
+    scatter(palms, ground, night.palm, { count: 50, on: "#6abe30", seed: 3, keepClear: clearOf(3.5, 7.5), spacing: 2.2 }),
+    scatter(bushes, ground, night.bush, { count: 260, on: "#6abe30", seed: 12, keepClear: clearOf(2.5, 7), spacing: 1 }),
+    // A thick ring round the lighthouse base, so its foot is hidden in the undergrowth.
+    scatter(bushes, ground, night.bush, {
+      count: 45, on: "#6abe30", seed: 21, keepClear: clearOf(2.5, 7), spacing: 1, within: { pos: [0, 0], r: LIGHTHOUSE_RING },
+    }),
+  ];
+  scene.add(...scattered);
+  /** Everything that turns on Y to face the camera. */
+  const facing = [lighthouse.group, ...scattered.flatMap((g) => g.children)];
+  // Trees and bushes get out of the way of the areas.
+  const [, , palmGroup, bushGroup, ringGroup] = scattered;
+  const sightTargets: SightTarget[] = sprites.map((m) => ({ pos: m.position, halfWidth: (m.userData.view as AreaView).w / 2, middle: (m.userData.view as AreaView).center.y * AREA_SHOWN }));
+  const sight = sightZones([{ meshes: palmGroup.children, halfWidth: PALM_TRUNK }, { meshes: [...bushGroup.children, ...ringGroup.children] }], sightTargets);
 
   // Orbit state, each eased toward its goal: angle around the island, distance,
   // and the point looked at (island centre, or the focused area when zoomed).
@@ -181,6 +242,7 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     camera.lookAt(center);
     camera.updateMatrixWorld();
     for (const s of sprites) s.rotation.y = yaw;
+    for (const m of facing) m.rotation.y = yaw;
     horizonClip.constant = -camera.position.y;
     placeBody(sun, THREE.MathUtils.lerp(SUN_ELEVATION_DEG, SET_DEG, ease(clamp01(sky))));
     placeBody(moon, THREE.MathUtils.lerp(SET_DEG, MOON_ELEVATION_DEG, ease(clamp01(sky - 2))));
@@ -200,6 +262,7 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     const fit = (islandSize.x * 0.55) / Math.tan(halfHFov) + islandSize.z / 2;
     if (goal.radius === overview) goal.radius = cur.radius = Math.max(ORBIT_RADIUS, fit);
     overview = Math.max(ORBIT_RADIUS, fit);
+    sight.measure(overview * Math.cos(ORBIT_PITCH), overview * Math.sin(ORBIT_PITCH));
     // Night dither cells match the sun's pixels on screen.
     const halfH = SUN_DISTANCE * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     nightState.nightCellPx.value = Math.max(1, canvas.height / (2 * halfH * TEXELS_PER_UNIT));
@@ -212,7 +275,12 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
   const ray = new THREE.Raycaster();
   const aim = (e: PointerEvent) =>
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
-  const areaAt = (e: PointerEvent) => (aim(e), ray.intersectObjects(sprites)[0]?.object.userData.area as Area | undefined);
+  /** The area under the pointer: the first thing hit, or what it belongs to. */
+  const areaAt = (e: PointerEvent) => {
+    aim(e);
+    for (let o: THREE.Object3D | null = ray.intersectObjects(sprites)[0]?.object ?? null; o; o = o.parent)
+      if (o.userData.area) return o.userData.area as Area;
+  };
   /** Whether the pointer is on the sun or moon, above the horizon. */
   const bodyAt = (e: PointerEvent) => (
     aim(e), ray.intersectObjects([sun, moon]).some((hit) => hit.point.y > camera.position.y)
@@ -227,7 +295,11 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     drag = { x: e.clientX, lastX: e.clientX, moved: false };
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!drag) return void (canvas.style.cursor = areaAt(e) || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
+    if (!drag) {
+      const hovered = areaAt(e);
+      labels.forEach((l, i) => (l.visible = areas[i] === hovered && !focused));
+      return void (canvas.style.cursor = hovered || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
+    }
     if (!drag.moved && Math.abs(e.clientX - drag.x) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
     canvas.style.cursor = "grabbing";
@@ -245,6 +317,8 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     drag = null;
   });
   canvas.addEventListener("pointercancel", () => (drag = null));
+  canvas.addEventListener("pointerleave", () => labels.forEach((l) => (l.visible = false)));
+  addEventListener("keydown", (e) => e.key === "Escape" && focused && unfocus());
 
   /** Swing round so the area is at the front, and zoom in on it. */
   function focus(id: string) {
@@ -252,8 +326,13 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     if (i < 0) return;
     const a = areas[i];
     goal.yaw = cur.yaw + angleTo(cur.yaw, Math.atan2(a.pos[0], a.pos[1]));
-    goal.radius = ZOOM_RADIUS;
-    goal.center.copy(sprites[i].position);
+    const view: AreaView = sprites[i].userData.view;
+    const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const fitH = view.h / 2 / tanV, fitW = view.w / 2 / (tanV * camera.aspect);
+    goal.radius = view.cover ? Math.min(fitW, fitH || Infinity) : Math.max(fitW, fitH) / ZOOM_FILL;
+    goal.center.copy(sprites[i].position).add(view.center); // centre's x and z are 0, so turning doesn't move it
+    focused = id;
+    labels.forEach((l) => (l.visible = false));
     onSelect(a);
   }
 
@@ -261,6 +340,8 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
   function unfocus() {
     goal.radius = overview;
     goal.center.set(0, 0, 0);
+    focused = null;
+    onSelect(null);
   }
 
   const clock = new THREE.Clock();
@@ -272,16 +353,19 @@ export async function startHub(canvas: HTMLCanvasElement, areas: Area[], onSelec
     cur.center.lerp(goal.center, k);
     sky += THREE.MathUtils.clamp(skyGoal - sky, -dt / STEP_SECONDS, dt / STEP_SECONDS);
     place();
+    const f = focused ? areas.findIndex((a) => a.id === focused) : -1;
+    sight.update(cur.yaw, camera.position, f >= 0 ? sightTargets[f] : null, dt);
     waves.update(performance.now() / 1000, cur.yaw);
     wind.update(performance.now() / 1000, camera.position);
     const tick = Math.floor(performance.now() / BOIL_MS);
     for (const s of boiling) showFrame(s, tick);
+    // The stall's HTML shows once the camera has (nearly) arrived.
+    market?.update(performance.now(), tick, camera, focused === MARKET_AREA && Math.abs(cur.radius - goal.radius) < 0.5);
     renderer.render(scene, camera);
   };
 
   return {
     focus,
-    unfocus,
     setActive: (on: boolean) => {
       clock.getDelta();
       renderer.setAnimationLoop(on ? frame : null);

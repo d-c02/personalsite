@@ -11,6 +11,8 @@ export interface WorkEntry {
 export interface LinkEntry {
   label: string;
   url: string;
+  /** Counter item on the island: /sprites/<icon>.png. */
+  icon?: string;
 }
 
 export interface GameEntry {
@@ -22,6 +24,8 @@ export interface GameEntry {
 
 export interface SiteContent {
   name: string;
+  /** Markdown-style: blank lines between paragraphs, [text](url) for links. */
+  about: string;
   resume: string;
   work: WorkEntry[];
   links: LinkEntry[];
@@ -38,3 +42,14 @@ export interface Area {
   /** Ground position [x, z] in world units (32 pixels each), origin at island centre. */
   pos: [number, number];
 }
+
+/** HTML-escape plain text. */
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The `about` text as HTML: paragraphs and [text](url) links, nothing else. */
+export const markdown = (md: string) =>
+  md
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')}</p>`)
+    .join("");

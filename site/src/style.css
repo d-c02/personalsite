@@ -42,16 +42,50 @@ a:hover { color: var(--accent); }
 body.island #hub { display: block; }
 body.island #plain-view { display: none; }
 
-#view-toggle, #area-panel {
+#view-toggle {
   position: fixed;
   z-index: 1;
+  top: 1rem;
+  right: 1rem;
+  padding: 0.25rem 0.75rem;
   background: var(--cream);
   color: var(--ink);
   border: 2px solid var(--ink);
   font: inherit;
+  cursor: pointer;
 }
-#view-toggle { top: 1rem; right: 1rem; padding: 0.25rem 0.75rem; cursor: pointer; }
-#area-panel { left: 1rem; bottom: 1rem; padding: 1rem 1.25rem; min-width: 16rem; }
-#area-panel[hidden], #view-toggle[hidden] { display: none; }
-#area-panel h2 { margin: 0 2rem 0 0; font-size: 1.25rem; }
-#area-close { position: absolute; top: 0.5rem; right: 0.75rem; border: 0; background: none; font: inherit; cursor: pointer; }
+#view-toggle[hidden] { display: none; }
+
+/* Market stall: HTML laid over the art while zoomed in (see hub/market.ts). */
+.market[hidden] { display: none; }
+.market-board {
+  position: fixed;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  color: var(--cream);
+  font: 1.375rem/1.25 label, sans-serif; /* "label" is Friendly Scribbles, loaded by hub/text.ts */
+}
+.market-board p { margin: 0 0 0.75rem; }
+.market-board a { color: #fbf236; }
+.market-hit {
+  position: fixed;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.market-tip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 0.25rem;
+  color: #45283c; /* same as the island labels */
+  text-shadow: 0 0 2px var(--cream), 0 0 2px var(--cream), 0 0 2px var(--cream); /* readable on the dark board */
+  font: 1.75rem label, sans-serif;
+  white-space: nowrap;
+}
+.market-hit:hover .market-tip, .market-hit:focus-visible .market-tip { display: block; }

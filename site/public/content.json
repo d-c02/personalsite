@@ -1,5 +1,6 @@
 {
   "name": "TODO: your name",
+  "about": "TODO: a paragraph about yourself, with [a link](https://example.com).\n\nTODO: another paragraph.",
   "resume": "/resume.pdf",
   "work": [
     {
@@ -11,8 +12,19 @@
   ],
   "links": [
     {
-      "label": "TODO: e.g. GitHub",
-      "url": "https://example.com"
+      "label": "GitHub",
+      "url": "https://github.com/TODO",
+      "icon": "icon-github"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/TODO",
+      "icon": "icon-linkedin"
+    },
+    {
+      "label": "Email",
+      "url": "mailto:TODO",
+      "icon": "icon-email"
     }
   ],
   "games": [
@@ -25,7 +37,7 @@
   "areas": [
     {
       "id": "area-1",
-      "title": "TODO",
+      "title": "About",
       "pos": [
         -16,
         -8

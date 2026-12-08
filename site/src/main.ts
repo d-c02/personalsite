@@ -6,18 +6,14 @@ import type { Area, SiteContent } from "./content";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("hub");
 const toggle = $<HTMLButtonElement>("view-toggle");
-const panel = $("area-panel");
 
 const webgl = !!document.createElement("canvas").getContext("webgl2");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let hub: Awaited<ReturnType<typeof import("./hub/hub").startHub>> | undefined;
 
-function showPanel(a: Area | null) {
-  panel.hidden = !a;
-  if (a) $("area-title").textContent = a.title;
-  history.replaceState(null, "", a ? `#${a.id}` : location.pathname);
-}
+/** Keep the focused area in the URL, so a link can open straight onto it. */
+const select = (a: Area | null) => history.replaceState(null, "", a ? `#${a.id}` : location.pathname);
 
 async function setIsland(on: boolean) {
   document.body.classList.toggle("island", on);
@@ -27,16 +23,12 @@ async function setIsland(on: boolean) {
       import("./hub/hub"),
       fetch("/content.json").then((r) => r.json() as Promise<SiteContent>),
     ]);
-    hub = await startHub(canvas, content.areas, showPanel);
+    hub = await startHub(canvas, content, select);
     hub.focus(location.hash.slice(1));
   }
   hub?.setActive(on);
 }
 
-$("area-close").onclick = () => {
-  showPanel(null);
-  hub?.unfocus();
-};
 toggle.onclick = () => setIsland(!document.body.classList.contains("island"));
 toggle.hidden = !webgl;
 setIsland(webgl && !reducedMotion);
