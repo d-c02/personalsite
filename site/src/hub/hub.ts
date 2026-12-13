@@ -4,9 +4,12 @@
 // that turn on Y to face the camera.
 import * as THREE from "three";
 import type { Area, SiteContent } from "../content";
+import { BOARD_AREA, createBoard } from "./board";
 import { createClouds } from "./clouds";
 import { createDistant } from "./distant";
+import { createFirepit, FIREPIT_AREA, SCROLL } from "./firepit";
 import { createFish } from "./fish";
+import { createGames, GAMES_AREA } from "./games";
 import { groundOf, scatter, sightZones, type Clearing, type SightTarget } from "./scatter";
 import { createSea, createSky } from "./horizon";
 import { createLighthouse } from "./lighthouse";
@@ -37,6 +40,10 @@ const STEP_SECONDS = 1.2;
 const BOIL_MS = 250; // line-boil frame time, matching the hand-animated sprites
 const BOIL_FRAMES = 2; // frames in each animated sprite sheet
 const LIGHTHOUSE_CLEAR = 3.8; // nothing scattered inside the lighthouse base
+const FIREPIT_CLEAR = 7; // nothing scattered round the firepit and its sand castles
+const GAMES_CLEAR = 5.5; // nor round the TV and bookshelf, nor between them and the shore
+const BOARD_CLEAR = 7; // nor round the notes board, nor between it and the shore
+const SHORE_STEPS = 20; // clearings a unit apart, out past the shore
 const LIGHTHOUSE_RING = 9; // extra undergrowth within this of the island centre
 const AREA_SHOWN = 0.5; // foliage may hide an area only below this share of its middle height (0.5: its bottom quarter)
 const PALM_TRUNK = 0.5; // half width at the base, for keeping palms out of the areas' way
@@ -97,7 +104,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     Promise.all(KINDS.map((i) => animated(`shell-${i}`))),
     Promise.all(KINDS.map((i) => animated(`palm-${i}`))),
     Promise.all(KINDS.map((i) => animated(`bush-${i}`))),
-    ...areas.map((a) => (a.id === MARKET_AREA ? null : texture(`/sprites/${a.id}.png`))),
+    ...areas.map((a) => ([MARKET_AREA, FIREPIT_AREA, GAMES_AREA, BOARD_AREA].includes(a.id) ? null : texture(`/sprites/${a.id}.png`))),
   ]);
   const night = await nightMaps;
 
@@ -193,11 +200,22 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   const market = areas.some((a) => a.id === MARKET_AREA)
     ? await createMarket(content.about, content.links, night[MARKET_AREA], texture, unfocus)
     : null;
+  const firepit = areas.some((a) => a.id === FIREPIT_AREA)
+    ? await createFirepit(content.work, night[FIREPIT_AREA], texture, unfocus)
+    : null;
+  const games = areas.some((a) => a.id === GAMES_AREA) ? await createGames(content.games, night[GAMES_AREA], texture, (view) => {
+        const i = areas.findIndex((a) => a.id === GAMES_AREA);
+        frameView(sprites[i], view ?? sprites[i].userData.view);
+      }) : null;
+  const board = areas.some((a) => a.id === BOARD_AREA) ? await createBoard(night[BOARD_AREA], texture) : null;
   // Areas stand on the ground and turn to face the camera: a single sprite, or
   // (the market) a group of pieces.
   const sprites: THREE.Object3D[] = areas.map((a, i) => {
     let m: THREE.Object3D;
     if (a.id === MARKET_AREA) m = market!.group;
+    else if (a.id === FIREPIT_AREA) m = firepit!.group;
+    else if (a.id === GAMES_AREA) m = games!.group;
+    else if (a.id === BOARD_AREA) m = board!.group;
     else {
       const p = plane(areaTex[i]!, night[a.id]);
       const { width, height } = p.geometry.parameters;
@@ -213,26 +231,38 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   // Title labels float above their areas and turn with them, shown while hovered.
   const labels = sprites.map((m, i) => {
     const label = textLabel(areas[i].title, font, night.text);
-    const top = new THREE.Box3().setFromObject(m).max.y;
+    const top: number = m.userData.top ?? new THREE.Box3().setFromObject(m).max.y;
     label.position.y = top + (label.geometry as THREE.PlaneGeometry).parameters.height / 2 + 0.25;
     label.visible = false;
     m.add(label);
     return label;
   });
   let focused: string | null = null;
+  // Benches and a sand castle round the firepit.
+  const firepitProps = firepit?.propMeshes(areas.find((a) => a.id === FIREPIT_AREA)!.pos) ?? [];
+  if (firepitProps.length) scene.add(...firepitProps);
 
   const lighthouse = await createLighthouse(texture, night.lighthouse);
   scene.add(lighthouse.group);
 
   // Sprite sheets that cycle through hand-drawn frames for a line boil.
   const boiling = [sunSheet, moonSheet, wave, fishSheet, cloud, ship, birds, grassSheet, ...shells, ...palms, ...bushes, water, stars]
-    .concat(market?.sheets ?? [], lighthouse.sheets);
+    .concat(market?.sheets ?? [], firepit?.sheets ?? [], games?.sheets ?? [], board?.sheets ?? [], lighthouse.sheets);
 
   // Scattered over the island, clear of the areas (the market is bigger) and the lighthouse.
   const ground = groundOf(islandTex);
+  /** Clearings from an area straight out to the shore, so nothing stands in front of it. */
+  const shoreward = (id: string, r: number): Clearing[] => {
+    const a = areas.find((a) => a.id === id);
+    if (!a) return [];
+    const out = new THREE.Vector2(...a.pos).normalize();
+    return Array.from({ length: SHORE_STEPS }, (_, k) => ({ pos: [a.pos[0] + out.x * (k + 1), a.pos[1] + out.y * (k + 1)], r }));
+  };
   const clearOf = (area: number, market: number): Clearing[] => [
-    ...areas.map((a) => ({ pos: a.pos, r: a.id === MARKET_AREA ? market : area })),
+    ...areas.map((a) => ({ pos: a.pos, r: a.id === MARKET_AREA ? market : a.id === FIREPIT_AREA ? FIREPIT_CLEAR : a.id === GAMES_AREA ? GAMES_CLEAR : a.id === BOARD_AREA ? BOARD_CLEAR : area })),
     { pos: [0, 0], r: LIGHTHOUSE_CLEAR },
+    ...shoreward(GAMES_AREA, GAMES_CLEAR),
+    ...shoreward(BOARD_AREA, BOARD_CLEAR),
   ];
   const scattered = [
     scatter([grassSheet], ground, night.grass, { count: 90, on: "#6abe30", seed: 5, keepClear: clearOf(2.5, 7) }),
@@ -246,7 +276,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   ];
   scene.add(...scattered);
   /** Everything that turns on Y to face the camera. */
-  const facing = [lighthouse.group, ...scattered.flatMap((g) => g.children)];
+  const facing = [lighthouse.group, ...firepitProps, ...scattered.flatMap((g) => g.children)];
   // Trees and bushes get out of the way of the areas.
   const [, , palmGroup, bushGroup, ringGroup] = scattered;
   const sightTargets: SightTarget[] = sprites.map((m) => ({ pos: m.position, halfWidth: (m.userData.view as AreaView).w / 2, middle: (m.userData.view as AreaView).center.y * AREA_SHOWN }));
@@ -311,29 +341,32 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   const fishAt = (e: PointerEvent) => (aim(e), fish.fishAt(ray));
 
   // Drag horizontally to rotate.
-  let drag: { x: number; lastX: number; moved: boolean } | null = null;
+  let drag: { x: number; y: number; lastX: number; lastY: number; moved: boolean } | null = null;
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, lastX: e.clientX, moved: false };
+    drag = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
   });
   canvas.addEventListener("pointermove", (e) => {
     if (!drag) {
       const hovered = areaAt(e);
       labels.forEach((l, i) => (l.visible = areas[i] === hovered && !focused));
-      return void (canvas.style.cursor = hovered || fishAt(e) || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
+      return void (canvas.style.cursor = (hovered && !focused) || fishAt(e) || bodyAt(e) || shipAt(e) ? "pointer" : "grab");
     }
-    if (!drag.moved && Math.abs(e.clientX - drag.x) < DRAG_THRESHOLD_PX) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
     canvas.style.cursor = "grabbing";
-    cur.yaw = goal.yaw = cur.yaw - (e.clientX - drag.lastX) * DRAG_RAD_PER_PX;
+    if (!focused) cur.yaw = goal.yaw = cur.yaw - (e.clientX - drag.lastX) * DRAG_RAD_PER_PX; // no turning while zoomed in
+    if (focused === FIREPIT_AREA) firepit!.scroll((drag.lastY - e.clientY) / SCROLL.dragPx); // drag up to go on, like a touch scroll
     drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
     place();
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (drag && !drag.moved) {
+    if (drag && !drag.moved && !games?.playing) {
       const a = areaAt(e);
       if (fishAt(e)) fish.catchFish(); // in the sea in front, so nothing is in front of it
-      else if (a) focus(a.id);
+      else if (a && !focused) focus(a.id);
+      else if ((focused === GAMES_AREA || focused === BOARD_AREA) && a?.id !== focused) unfocus(); // off the TV and shelf, or the board (other places count as off)
       else if (bodyAt(e)) skyGoal = skyGoal ? 0 : 3; // clicking mid-change turns it back
       else if (shipAt(e)) distant.turnShip();
     }
@@ -341,7 +374,15 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   });
   canvas.addEventListener("pointercancel", () => (drag = null));
   canvas.addEventListener("pointerleave", () => labels.forEach((l) => (l.visible = false)));
-  addEventListener("keydown", (e) => e.key === "Escape" && focused && unfocus());
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (games?.playing) games.stop();
+    else if (focused) unfocus();
+  });
+  // Scrolling at the firepit moves through the smoke.
+  addEventListener("wheel", (e) => {
+    if (focused === FIREPIT_AREA) firepit!.scroll((e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1)) / SCROLL.wheelPx);
+  });
 
   /** Swing round so the area is at the front, and zoom in on it. */
   function focus(id: string) {
@@ -349,14 +390,18 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     if (i < 0) return;
     const a = areas[i];
     goal.yaw = cur.yaw + angleTo(cur.yaw, Math.atan2(a.pos[0], a.pos[1]));
-    const view: AreaView = sprites[i].userData.view;
-    const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const fitH = view.h / 2 / tanV, fitW = view.w / 2 / (tanV * camera.aspect);
-    goal.radius = view.cover ? Math.min(fitW, fitH || Infinity) : Math.max(fitW, fitH) / ZOOM_FILL;
-    goal.center.copy(sprites[i].position).add(view.center); // centre's x and z are 0, so turning doesn't move it
     focused = id;
     labels.forEach((l) => (l.visible = false));
     onSelect(a);
+    frameView(sprites[i], sprites[i].userData.view);
+  }
+
+  /** Zoom to fit `view`, in `m`'s own space (as it will be once turned to face the camera). */
+  function frameView(m: THREE.Object3D, view: AreaView) {
+    const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const fitH = view.h / 2 / tanV, fitW = view.w / 2 / (tanV * camera.aspect);
+    goal.radius = view.cover ? Math.min(fitW, fitH || Infinity) : Math.max(fitW, fitH) / ZOOM_FILL;
+    goal.center.copy(view.center).applyAxisAngle(THREE.Object3D.DEFAULT_UP, goal.yaw).add(m.position);
   }
 
   /** Zoom back out to the whole island. */
@@ -384,7 +429,11 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     const tick = Math.floor(performance.now() / BOIL_MS);
     for (const s of boiling) showFrame(s, tick);
     // The stall's HTML shows once the camera has (nearly) arrived.
-    market?.update(performance.now(), tick, camera, focused === MARKET_AREA && Math.abs(cur.radius - goal.radius) < 0.5);
+    const arrived = Math.abs(cur.radius - goal.radius) < 0.5;
+    market?.update(performance.now(), tick, camera, focused === MARKET_AREA && arrived);
+    firepit?.update(performance.now(), tick, dt, camera, focused === FIREPIT_AREA, focused === FIREPIT_AREA && arrived);
+    games?.update(performance.now(), camera, focused === GAMES_AREA, focused === GAMES_AREA && arrived);
+    board?.update(camera, focused === BOARD_AREA, focused === BOARD_AREA && arrived);
     renderer.render(scene, camera);
   };
 

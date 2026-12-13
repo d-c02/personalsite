@@ -1,0 +1,10 @@
+# Cloudflare Pages: the built site plus the notes API (functions/) and its database.
+name = "personalsite"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "notes"
+database_id = "20d57059-9ce2-4e45-ae3c-7fa04aa61b44"
+migrations_dir = "migrations"

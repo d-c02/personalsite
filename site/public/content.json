@@ -4,10 +4,28 @@
   "resume": "/resume.pdf",
   "work": [
     {
-      "role": "TODO: role",
+      "role": "TODO: role 1",
       "org": "TODO: organization",
       "dates": "TODO: dates",
-      "summary": "TODO: one-line summary"
+      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+    },
+    {
+      "role": "TODO: role 2",
+      "org": "TODO: organization",
+      "dates": "TODO: dates",
+      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+    },
+    {
+      "role": "TODO: role 3",
+      "org": "TODO: organization",
+      "dates": "TODO: dates",
+      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+    },
+    {
+      "role": "TODO: role 4",
+      "org": "TODO: organization",
+      "dates": "TODO: dates",
+      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
     }
   ],
   "links": [
@@ -29,9 +47,15 @@
   ],
   "games": [
     {
-      "title": "TODO: game title",
-      "slug": "example-game",
-      "summary": "TODO: one-line summary"
+      "title": "TODO: game 1",
+      "description": "TODO: what the project is and how far along it went.\n\nTODO: another paragraph, with [a link](https://example.com) if you like.",
+      "screenshots": []
+    },
+    {
+      "title": "TODO: game 2",
+      "description": "TODO: what the game is.\n\nTODO: another paragraph.",
+      "screenshots": [],
+      "slug": "example-game"
     }
   ],
   "areas": [
@@ -45,7 +69,7 @@
     },
     {
       "id": "area-2",
-      "title": "TODO",
+      "title": "Experience",
       "pos": [
         14,
         -10
@@ -53,7 +77,7 @@
     },
     {
       "id": "area-3",
-      "title": "TODO",
+      "title": "Games",
       "pos": [
         -12,
         10
@@ -61,7 +85,7 @@
     },
     {
       "id": "area-4",
-      "title": "TODO",
+      "title": "Notes",
       "pos": [
         16,
         8

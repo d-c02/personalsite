@@ -5,7 +5,8 @@ export interface WorkEntry {
   role: string;
   org: string;
   dates: string;
-  summary: string;
+  /** Markdown-style, like `about`: blank lines between paragraphs, [text](url) for links. */
+  description: string;
 }
 
 export interface LinkEntry {
@@ -16,10 +17,14 @@ export interface LinkEntry {
 }
 
 export interface GameEntry {
+  /** Also written on the book's spine. */
   title: string;
-  /** Folder name under /games/<slug>/ (Emscripten output). */
-  slug: string;
-  summary: string;
+  /** Markdown-style, like `about`: what the project is, how far it got, [text](url) links. */
+  description: string;
+  /** Image URLs, shown as a slideshow on the TV. */
+  screenshots: string[];
+  /** Playable: folder name under /games/<slug>/ (a web build). Leave out for a write-up only. */
+  slug?: string;
 }
 
 export interface SiteContent {
@@ -33,7 +38,8 @@ export interface SiteContent {
   areas: Area[];
 }
 
-export const gameUrl = (g: GameEntry) => `/games/${g.slug}/`;
+/** Where a playable game's page is, or null. */
+export const gameUrl = (g: GameEntry) => (g.slug ? `/games/${g.slug}/` : null);
 
 /** A clickable place on the island. Sprite: /sprites/<id>.png */
 export interface Area {

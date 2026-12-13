@@ -10,7 +10,7 @@ export function renderPlain(c: SiteContent): string {
       <li>
         <h3>${esc(w.role)}, ${esc(w.org)}</h3>
         <p class="meta">${esc(w.dates)}</p>
-        <p>${esc(w.summary)}</p>
+        ${markdown(w.description)}
       </li>`,
     )
     .join("");
@@ -20,13 +20,19 @@ export function renderPlain(c: SiteContent): string {
     .join("");
 
   const games = c.games
-    .map(
-      (g) => `
+    .map((g) => {
+      const url = gameUrl(g);
+      const shots = g.screenshots
+        .map((src) => `<a href="${esc(src)}"><img src="${esc(src)}" alt="" loading="lazy"></a>`)
+        .join("");
+      return `
       <li>
-        <a href="${esc(gameUrl(g))}">${esc(g.title)}</a>
-        <p>${esc(g.summary)}</p>
-      </li>`,
-    )
+        <h3>${esc(g.title)}</h3>
+        ${markdown(g.description)}
+        ${shots && `<p class="shots">${shots}</p>`}
+        ${url ? `<p><a href="${esc(url)}">Play</a> <span class="meta">(won't work on mobile)</span></p>` : ""}
+      </li>`;
+    })
     .join("");
 
   return `
@@ -45,6 +51,11 @@ export function renderPlain(c: SiteContent): string {
     <section>
       <h2>Games</h2>
       <ul>${games}</ul>
+    </section>
+    <section id="notes">
+      <h2>Notes</h2>
+      <p>Leave a note: draw something, write something, or both. Notes appear once I've approved them.</p>
+      <noscript><p>Notes need JavaScript.</p></noscript>
     </section>
     <section>
       <h2>Links</h2>

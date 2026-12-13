@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Notes admin</title>
+  </head>
+  <body>
+    <main id="plain-view" class="admin">
+      <h1>Notes admin</h1>
+      <form id="unlock">
+        <p>
+          <label>Admin key <input type="password" autocomplete="current-password" required /></label>
+          <button>Unlock</button>
+        </p>
+      </form>
+      <p id="admin-status" class="meta" role="status"></p>
+      <ul id="admin-notes"></ul>
+    </main>
+    <script type="module" src="/src/admin.ts"></script>
+  </body>
+</html>

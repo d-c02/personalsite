@@ -34,7 +34,7 @@ export default defineConfig({
     rollupOptions: {
       // Multi-page: add more HTML entries here as needed.
       // Games are NOT entries; they're prebuilt and live in public/games/.
-      input: { main: resolve(root, "index.html") },
+      input: { main: resolve(root, "index.html"), admin: resolve(root, "admin.html") },
     },
   },
 });

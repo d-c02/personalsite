@@ -34,6 +34,7 @@ body {
 #plain-view ul { margin: 0; padding: 0; list-style: none; }
 #plain-view li { margin-bottom: 1.25rem; }
 #plain-view li p { margin: 0; }
+#plain-view li p + p { margin-top: 0.5rem; }
 #plain-view .meta { color: var(--muted); font-size: 0.9375rem; }
 a { color: var(--link); text-underline-offset: 0.15em; }
 a:hover { color: var(--accent); }
@@ -102,3 +103,170 @@ body.island #plain-view { display: none; }
   pointer-events: none;
 }
 .fish-count[hidden], body:not(.island) .fish-count { display: none; }
+
+/* Firepit: job text over the smoke clouds while zoomed in, and the way back (see hub/firepit.ts). */
+.firepit { pointer-events: none; }
+.firepit[hidden], .firepit [hidden] { display: none; }
+.firepit-cloud {
+  position: fixed;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  color: #45283c; /* same as the island labels */
+  font: 1.25rem/1.2 label, sans-serif;
+}
+.firepit-cloud h3 { margin: 0; font-size: 1.625rem; }
+.firepit-cloud p { margin: 0.25rem 0 0; }
+.firepit-cloud .meta { color: var(--muted); }
+.firepit-cloud a { color: var(--link); pointer-events: auto; }
+.firepit-back {
+  position: fixed;
+  padding: 0 0 0.25em;
+  border: 0;
+  background: none;
+  color: #45283c;
+  font: 1.75rem label, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.firepit-back:hover, .firepit-back:focus-visible { color: var(--accent); }
+.firepit-hint {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #45283c;
+  font: 1.75rem label, sans-serif;
+}
+.firepit-arrow {
+  width: 48px;
+  height: 48px;
+  background: url(/sprites/scroll-arrow.png) 0 0 / 100% 200%; /* two boil frames, top to bottom */
+  image-rendering: pixelated;
+}
+
+/* Games: the TV's screen and the books' titles while zoomed in, and the game when playing (see hub/games.ts). */
+.games { pointer-events: none; }
+.games[hidden], .games [hidden] { display: none; }
+.games-screen {
+  position: fixed;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  pointer-events: auto;
+  background: #222034;
+  color: #cbdbfc;
+  font: 1.375rem/1.25 label, sans-serif;
+}
+.games-screen h3 { margin: 0 0 0.5rem; font-size: 1.75rem; }
+.games-screen p { margin: 0 0 0.75rem; }
+.games-screen a { color: #fbf236; }
+.games-screen .meta { color: #847e87; }
+.games-screen button {
+  padding: 0.1rem 0.6rem;
+  border: 2px solid #cbdbfc;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.games-screen button:hover, .games-screen button:focus-visible { color: #fbf236; border-color: #fbf236; }
+.games-shots { margin-bottom: 0.75rem; text-align: center; }
+.games-shots img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #000; }
+.games-shots p { margin: 0.4rem 0 0; }
+.games-spine {
+  position: fixed;
+  transform-origin: 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  color: var(--cream);
+  font-family: label, sans-serif;
+}
+.games-spine span { writing-mode: vertical-rl; line-height: 1; text-align: center; }
+.games-spine:hover, .games-spine:focus-visible, .games-spine.chosen { color: #fbf236; }
+.games-frame { position: fixed; z-index: 2; }
+.games-frame[hidden] { display: none; }
+.games-frame iframe { display: block; width: 100%; height: 100%; border: 0; background: #222034; }
+.games-close {
+  position: fixed;
+  z-index: 2;
+  transform-origin: 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #222034; /* printed on the TV's button */
+  font: 2.25rem/1 label, sans-serif;
+  cursor: pointer;
+}
+.games-close[hidden] { display: none; }
+.games-close:hover, .games-close:focus-visible { color: #ac3232; }
+#plain-view .shots { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+#plain-view .shots img { display: block; height: 6rem; }
+
+/* Notes (see notes/ and hub/board.ts): a note, the editor for writing one, the board's HTML, the plain view's list. */
+.note { box-sizing: border-box; padding: 2rem 0.75rem 0.5rem; text-align: center; color: #222034; font: 0.95rem/1.1 label, sans-serif; overflow-wrap: anywhere; }
+.note canvas { display: block; width: 7rem; margin: 0 auto 0.25rem; image-rendering: pixelated; }
+.note p { margin: 0; }
+.note-editor { display: grid; gap: 0.5rem; justify-items: center; }
+.note-canvas { width: 16rem; max-width: 100%; aspect-ratio: 1; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: 2px solid #222034; }
+.note-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
+.note-tools button { min-width: 2rem; height: 2rem; padding: 0 0.5rem; border: 2px solid #222034; background: none; color: #222034; font: inherit; cursor: pointer; }
+.note-ink[data-ink]:not(.note-eraser) { background: var(--ink); }
+.note-tools .chosen { outline: 3px solid #222034; outline-offset: 2px; }
+.note-text { box-sizing: border-box; width: 16rem; max-width: 100%; padding: 0.4rem; border: 2px solid #222034; background: none; color: #222034; font: 1.125rem/1.2 label, sans-serif; resize: none; }
+.note-count { justify-self: end; color: #595652; font-size: 0.875rem; }
+.note-website { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+.board { pointer-events: none; }
+.board[hidden], .board [hidden] { display: none; }
+.board-note, .board-pager { position: fixed; transform-origin: 0 0; }
+.board-note .note { width: 100%; height: 100%; }
+.board-pager { display: flex; align-items: center; justify-content: center; gap: 1.5rem; color: #222034; font: 4rem/1 label, sans-serif; }
+.board-pager button { pointer-events: auto; padding: 0 1rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.board-pager button:hover, .board-pager button:focus-visible { color: #ac3232; }
+.board-pager button:disabled { visibility: hidden; }
+.board-pad { position: fixed; pointer-events: auto; padding: 0; border: 0; background: none; cursor: pointer; }
+.board-status { position: fixed; margin: 0; padding-top: 0.5rem; text-align: center; color: #222034; text-shadow: 0 0 3px #eec39a, 0 0 3px #eec39a; font: 1.75rem/1.2 label, sans-serif; }
+.board-draft {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: min(22rem, 92vw);
+  padding: 0.75rem 1rem 1rem;
+  background: #fbf236;
+  border: 2px solid #222034;
+  color: #222034;
+  font-family: label, sans-serif;
+  cursor: grab;
+  touch-action: none;
+}
+.board-draft[style*="left"] { translate: none; } /* once dragged, placed by its corner */
+.board-draft[hidden] { display: none; }
+.board-draft.dragging { cursor: grabbing; scale: 0.6; }
+.board-draft.over-board { outline: 4px dashed #ac3232; outline-offset: 4px; }
+.board-draft-hint { margin: 0 0 0.5rem; text-align: center; font-size: 1.125rem; }
+
+#plain-view .notes-list { display: flex; flex-wrap: wrap; gap: 1rem; }
+#plain-view .notes-list .note { width: 12rem; background: #fbf236; padding-top: 0.75rem; }
+#plain-view .notes-form { margin-top: 1.5rem; }
+#plain-view.admin li { display: flex; gap: 1rem; align-items: center; }
+#plain-view.admin .note { width: 12rem; flex: none; background: #fbf236; padding-top: 0.75rem; }
+/* The island's HTML layers belong to the island: gone in the plain view. */
+body:not(.island) :is(.market, .firepit, .games, .games-frame, .games-close, .board, .board-draft) { display: none; }
