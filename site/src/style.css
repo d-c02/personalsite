@@ -218,23 +218,20 @@ body.island #plain-view { display: none; }
 #plain-view .shots img { display: block; height: 6rem; }
 
 /* Notes (see notes/ and hub/board.ts): a note, the editor for writing one, the board's HTML, the plain view's list. */
-.note { box-sizing: border-box; padding: 2rem 0.75rem 0.5rem; text-align: center; color: #222034; font: 0.95rem/1.1 label, sans-serif; overflow-wrap: anywhere; }
-.note canvas { display: block; width: 7rem; margin: 0 auto 0.25rem; image-rendering: pixelated; }
-.note p { margin: 0; }
+.note { display: block; width: 8rem; aspect-ratio: 1; image-rendering: pixelated; }
 .note-editor { display: grid; gap: 0.5rem; justify-items: center; }
 .note-canvas { width: 16rem; max-width: 100%; aspect-ratio: 1; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: 2px solid #222034; }
 .note-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
 .note-tools button { min-width: 2rem; height: 2rem; padding: 0 0.5rem; border: 2px solid #222034; background: none; color: #222034; font: inherit; cursor: pointer; }
 .note-ink[data-ink]:not(.note-eraser) { background: var(--ink); }
 .note-tools .chosen { outline: 3px solid #222034; outline-offset: 2px; }
-.note-text { box-sizing: border-box; width: 16rem; max-width: 100%; padding: 0.4rem; border: 2px solid #222034; background: none; color: #222034; font: 1.125rem/1.2 label, sans-serif; resize: none; }
-.note-count { justify-self: end; color: #595652; font-size: 0.875rem; }
 .note-website { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 
 .board { pointer-events: none; }
 .board[hidden], .board [hidden] { display: none; }
-.board-note, .board-pager { position: fixed; transform-origin: 0 0; }
-.board-note .note { width: 100%; height: 100%; }
+.board-pager { position: fixed; transform-origin: 0 0; }
+.board-note { position: fixed; pointer-events: auto; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.board-note[hidden] { display: none; }
 .board-pager { display: flex; align-items: center; justify-content: center; gap: 1.5rem; color: #222034; font: 4rem/1 label, sans-serif; }
 .board-pager button { pointer-events: auto; padding: 0 1rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .board-pager button:hover, .board-pager button:focus-visible { color: #ac3232; }
@@ -264,9 +261,8 @@ body.island #plain-view { display: none; }
 .board-draft-hint { margin: 0 0 0.5rem; text-align: center; font-size: 1.125rem; }
 
 #plain-view .notes-list { display: flex; flex-wrap: wrap; gap: 1rem; }
-#plain-view .notes-list .note { width: 12rem; background: #fbf236; padding-top: 0.75rem; }
 #plain-view .notes-form { margin-top: 1.5rem; }
 #plain-view.admin li { display: flex; gap: 1rem; align-items: center; }
-#plain-view.admin .note { width: 12rem; flex: none; background: #fbf236; padding-top: 0.75rem; }
+#plain-view.admin .note { flex: none; }
 /* The island's HTML layers belong to the island: gone in the plain view. */
 body:not(.island) :is(.market, .firepit, .games, .games-frame, .games-close, .board, .board-draft) { display: none; }

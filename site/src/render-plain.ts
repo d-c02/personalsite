@@ -54,7 +54,7 @@ export function renderPlain(c: SiteContent): string {
     </section>
     <section id="notes">
       <h2>Notes</h2>
-      <p>Leave a note: draw something, write something, or both. Notes appear once I've approved them.</p>
+      <p>Leave a note: draw something. Notes appear once I've approved them.</p>
       <noscript><p>Notes need JavaScript.</p></noscript>
     </section>
     <section>

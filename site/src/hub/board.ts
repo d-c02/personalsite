@@ -1,13 +1,16 @@
-// The notes board: a corkboard where visitors leave notes. Approved notes are
-// pinned in a grid, a page at a time. Zoomed in, each note's drawing and message
-// are HTML over its paper; clicking the pad of blanks beside them brings up a
-// note to draw and write on, which is posted by dragging it onto the board
-// (dropped anywhere else, it goes back on the pad, kept as it was). Posted notes
-// wait for approval (functions/api/notes.ts). Clicking off the board zooms out (see hub.ts).
+// The notes board: a corkboard where visitors leave notes, small square drawings.
+// Approved notes are pinned in a grid, a page at a time; clicking one zooms in on
+// it, and clicking anywhere then zooms back out to the board. Clicking the pad of
+// blanks beside them brings up a note to draw on, which is posted by dragging it
+// onto the board (dropped anywhere else, it goes back on the pad, kept as it was).
+// Posted notes wait for approval (functions/api/notes.ts). Clicking off the board
+// zooms out (see hub.ts).
 import * as THREE from "three";
-import { fetchNotes, noteElement, postNote, THANKS } from "../notes/api";
+import { fetchNotes, postNote, THANKS } from "../notes/api";
 import { createEditor } from "../notes/editor";
-import { PER_PAGE, type NotesPage } from "../notes/shared";
+import { paint } from "../notes/paint";
+import { PER_PAGE, SIZE, type NotesPage } from "../notes/shared";
+import type { AreaView } from "./hub";
 import { nightify, type NightMap } from "./night";
 import { TEXELS_PER_UNIT } from "./pixels";
 import { sheet, type Sheet } from "./sheet";
@@ -16,20 +19,24 @@ export const BOARD_AREA = "area-4";
 
 // Art: sprites/board/<name>.png. Places in art pixels on board.png, from its bottom left.
 const BOIL_FRAMES = 2;
-const COLUMNS = 4; // PER_PAGE / COLUMNS rows
-const SLOT = { x: 16, top: 160, step: 72, rowStep: 80 }; // the top-left note's corner, and the spacing
+const COLUMNS = 7; // PER_PAGE / COLUMNS rows
+const SLOT = { x: 20, top: 178, step: 40, rowStep: 40 }; // the top-left note's corner, and the spacing; a note is SIZE art pixels square
 const PAD = { x: 322, y: 136 };
 const CORK = { x: 8, y: 40, w: 296, h: 192 }; // where a note can be dropped
 const PAGER = { x: 16, y: 44, w: 280, h: 30 }; // the page controls, under the notes
 const MARGIN = 0.5; // round the board when zoomed in
+const NOTE_MARGIN = 4; // art pixels round a note when zoomed in on it
 // HTML is laid out at this many CSS pixels per art pixel, then scaled to fit.
-const NOTE_CSS_PX = 4;
 const PAGER_CSS_PX = 4;
 const STATUS_SECONDS = 5; // a posted note's thanks (or what went wrong) stays this long
 
-export async function createBoard(night: NightMap, texture: (url: string) => Promise<THREE.Texture>) {
+export async function createBoard(
+  night: NightMap,
+  texture: (url: string) => Promise<THREE.Texture>,
+  onView: (view: AreaView | null) => void, // zoom to fit a view, or (null) back to the whole board
+) {
   const load = (n: string) => texture(`/sprites/board/${n}.png`).then((t) => sheet(t, BOIL_FRAMES));
-  const [boardArt, noteArt, padArt] = await Promise.all([load("board"), load("note"), load("pad")]);
+  const [boardArt, padArt] = await Promise.all([load("board"), load("pad")]);
   const units = (px: number) => px / TEXELS_PER_UNIT;
   const materials = new Map<Sheet, THREE.Material>();
   /** A flat piece with its bottom left at (x, y) art pixels on the board. */
@@ -45,12 +52,23 @@ export async function createBoard(night: NightMap, texture: (url: string) => Pro
   const group = new THREE.Group();
   const boardMesh = flat(boardArt, 0, 0, 0);
   const padMesh = flat(padArt, PAD.x, PAD.y, 0.01);
+  // Each note is its drawing, painted onto its own small texture, one texel per drawing pixel.
+  const noteSize = units(SIZE);
   const slots = Array.from({ length: PER_PAGE }, (_, i) => {
-    const m = flat(noteArt, SLOT.x + (i % COLUMNS) * SLOT.step, SLOT.top - Math.floor(i / COLUMNS) * SLOT.rowStep, 0.01);
+    const canvas = document.createElement("canvas");
+    const t = new THREE.CanvasTexture(canvas);
+    t.magFilter = t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(noteSize, noteSize).translate(noteSize / 2, noteSize / 2, 0),
+      nightify(new THREE.MeshBasicMaterial({ map: t }), night),
+    );
+    m.position.set(left + units(SLOT.x + (i % COLUMNS) * SLOT.step), units(SLOT.top - Math.floor(i / COLUMNS) * SLOT.rowStep), 0.01);
     m.visible = false;
-    return m;
+    return { mesh: m, canvas, texture: t };
   });
-  group.add(boardMesh, padMesh, ...slots);
+  group.add(boardMesh, padMesh, ...slots.map((s) => s.mesh));
   const height = units(boardArt.height);
   group.userData.view = {
     center: new THREE.Vector3(0, height / 2, 0),
@@ -59,18 +77,18 @@ export async function createBoard(night: NightMap, texture: (url: string) => Pro
     cover: false,
   };
 
-  // HTML while zoomed in: the notes' contents, the page controls, the pad, the note being written.
+  // HTML while zoomed in: a button over each note, the page controls, the pad, the note being drawn.
   const ui = document.createElement("div");
   ui.className = "board";
   ui.hidden = true;
   document.body.append(ui);
-  const noteCss = noteArt.width * NOTE_CSS_PX;
-  const holders = slots.map(() => {
-    const h = document.createElement("div");
-    h.className = "board-note";
-    Object.assign(h.style, { width: `${noteCss}px`, height: `${noteArt.height * NOTE_CSS_PX}px` });
-    ui.append(h);
-    return h;
+  const holders = slots.map((s) => {
+    const b = document.createElement("button");
+    b.className = "board-note";
+    b.setAttribute("aria-label", "Look closer");
+    b.onclick = () => zoomTo(s.mesh);
+    ui.append(b);
+    return b;
   });
   const pager = document.createElement("div");
   pager.className = "board-pager";
@@ -102,15 +120,36 @@ export async function createBoard(night: NightMap, texture: (url: string) => Pro
   let notes: NotesPage | null = null;
   async function show(page: number) {
     notes = (await fetchNotes(page)) ?? notes;
-    slots.forEach((m, i) => {
+    slots.forEach((s, i) => {
       const n = notes?.notes[i];
-      m.visible = !!n;
-      holders[i].replaceChildren(...(n ? [noteElement(n)] : []));
+      holders[i].hidden = !n;
+      s.mesh.visible = !!n;
+      if (n) {
+        paint(s.canvas, n.drawing);
+        s.texture.needsUpdate = true;
+      }
     });
     pager.querySelector("span")!.textContent = notes ? `${notes.page + 1} / ${notes.pages}` : "";
     newer.disabled = !notes || notes.page === 0;
     older.disabled = !notes || notes.page >= notes.pages - 1;
   }
+  // Zoomed in on one note: the board's HTML is put away until zoomed back out.
+  let zoomed: THREE.Mesh | null = null;
+  function zoomTo(m: THREE.Mesh) {
+    zoomed = m;
+    draft.hidden = true;
+    onView({
+      center: m.position.clone().add(new THREE.Vector3(noteSize / 2, noteSize / 2, 0)),
+      w: noteSize + units(NOTE_MARGIN * 2),
+      h: noteSize + units(NOTE_MARGIN * 2),
+      cover: false,
+    });
+  }
+  function unzoom() {
+    zoomed = null;
+    onView(null);
+  }
+
   newer.onclick = () => notes && show(notes.page - 1);
   older.onclick = () => notes && show(notes.page + 1);
   show(0); // so the board has its notes from afar too
@@ -123,13 +162,13 @@ export async function createBoard(night: NightMap, texture: (url: string) => Pro
     statusTimer = window.setTimeout(() => (status.hidden = true), STATUS_SECONDS * 1000);
   };
 
-  // Dragging the draft: by its paper, not its drawing, text or buttons.
+  // Dragging the draft: by its paper, not its drawing or buttons.
   let cork = { x: 0, y: 0, w: 0, h: 0 }; // on screen, kept up to date while open
   let grab: { dx: number; dy: number } | null = null;
   const over = (e: PointerEvent) =>
     e.clientX >= cork.x && e.clientX <= cork.x + cork.w && e.clientY >= cork.y && e.clientY <= cork.y + cork.h;
   draft.addEventListener("pointerdown", (e) => {
-    if ((e.target as HTMLElement).closest("canvas, textarea, button, input")) return;
+    if ((e.target as HTMLElement).closest("canvas, button, input")) return;
     const r = draft.getBoundingClientRect();
     grab = { dx: e.clientX - r.left, dy: e.clientY - r.top };
     draft.setPointerCapture(e.pointerId);
@@ -181,17 +220,27 @@ export async function createBoard(night: NightMap, texture: (url: string) => Pro
   let wasFocused = false;
   return {
     group,
-    sheets: [boardArt, noteArt, padArt],
+    sheets: [boardArt, padArt],
+    /** Whether zoomed in on one note. */
+    get zoomed() {
+      return zoomed !== null;
+    },
+    unzoom,
     update(camera: THREE.Camera, focused: boolean, open: boolean) {
       if (focused && !wasFocused) show(notes?.page ?? 0); // fresh notes each visit
+      if (!focused) zoomed = null;
       wasFocused = focused;
+      open &&= !zoomed;
       ui.hidden = !open;
       if (!open) {
         draft.hidden = true; // back on the pad, kept as it was
         return;
       }
       group.updateMatrixWorld();
-      slots.forEach((m, i) => scaleOver(holders[i], onScreen(m, 0, 0, units(noteArt.width), units(noteArt.height), camera), noteCss));
+      slots.forEach((s, i) => {
+        const b = onScreen(s.mesh, 0, 0, noteSize, noteSize, camera);
+        Object.assign(holders[i].style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+      });
       scaleOver(pager, part(PAGER.x, PAGER.y, PAGER.w, PAGER.h, camera), pagerCss);
       const p = part(PAD.x, PAD.y, padArt.width, padArt.height, camera);
       Object.assign(pad.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });

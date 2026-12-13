@@ -207,7 +207,10 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
         const i = areas.findIndex((a) => a.id === GAMES_AREA);
         frameView(sprites[i], view ?? sprites[i].userData.view);
       }) : null;
-  const board = areas.some((a) => a.id === BOARD_AREA) ? await createBoard(night[BOARD_AREA], texture) : null;
+  const board = areas.some((a) => a.id === BOARD_AREA) ? await createBoard(night[BOARD_AREA], texture, (view) => {
+        const i = areas.findIndex((a) => a.id === BOARD_AREA);
+        frameView(sprites[i], view ?? sprites[i].userData.view);
+      }) : null;
   // Areas stand on the ground and turn to face the camera: a single sprite, or
   // (the market) a group of pieces.
   const sprites: THREE.Object3D[] = areas.map((a, i) => {
@@ -364,7 +367,8 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   canvas.addEventListener("pointerup", (e) => {
     if (drag && !drag.moved && !games?.playing) {
       const a = areaAt(e);
-      if (fishAt(e)) fish.catchFish(); // in the sea in front, so nothing is in front of it
+      if (board?.zoomed) board.unzoom(); // anywhere, back to the whole board
+      else if (fishAt(e)) fish.catchFish(); // in the sea in front, so nothing is in front of it
       else if (a && !focused) focus(a.id);
       else if ((focused === GAMES_AREA || focused === BOARD_AREA) && a?.id !== focused) unfocus(); // off the TV and shelf, or the board (other places count as off)
       else if (bodyAt(e)) skyGoal = skyGoal ? 0 : 3; // clicking mid-change turns it back
@@ -377,6 +381,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (games?.playing) games.stop();
+    else if (board?.zoomed) board.unzoom();
     else if (focused) unfocus();
   });
   // Scrolling at the firepit moves through the smoke.

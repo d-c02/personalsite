@@ -17,7 +17,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   if (!(await allowed(request, env))) return json({ error: "Wrong key." }, 401);
   if (request.method === "GET") {
     const { results } = await env.DB.prepare(
-      "SELECT id, text, drawing, created, status FROM notes ORDER BY status = 'approved', created DESC",
+      "SELECT id, drawing, created, status FROM notes ORDER BY status = 'approved', created DESC",
     ).all();
     return json({ notes: results });
   }
