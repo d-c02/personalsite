@@ -189,6 +189,10 @@ export async function createGames(
     end();
     onView(null); // back to the TV and shelf
   }
+  // A game that quits (closes its window) asks to be closed; see games/shell.html.
+  addEventListener("message", (e) => {
+    if (e.origin === location.origin && e.data === "game-closed" && e.source === game?.frame.querySelector("iframe")?.contentWindow) stop();
+  });
 
   const v = new THREE.Vector3();
   /** A flat piece's box on screen, in CSS pixels; (x0, y0)–(x1, y1) in its own space. */

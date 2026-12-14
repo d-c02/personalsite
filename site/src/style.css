@@ -217,7 +217,7 @@ body.island #plain-view { display: none; }
 #plain-view .shots { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 #plain-view .shots img { display: block; height: 6rem; }
 
-/* Notes (see notes/ and hub/board.ts): a note, the editor for writing one, the board's HTML, the plain view's list. */
+/* Notes (see notes/ and hub/board.ts): a note, the editor for writing one, the board's HTML. */
 .note { display: block; width: 8rem; aspect-ratio: 1; image-rendering: pixelated; }
 .note-editor { display: grid; gap: 0.5rem; justify-items: center; }
 .note-canvas { width: 16rem; max-width: 100%; aspect-ratio: 1; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: 2px solid #222034; }
@@ -260,8 +260,6 @@ body.island #plain-view { display: none; }
 .board-draft.over-board { outline: 4px dashed #ac3232; outline-offset: 4px; }
 .board-draft-hint { margin: 0 0 0.5rem; text-align: center; font-size: 1.125rem; }
 
-#plain-view .notes-list { display: flex; flex-wrap: wrap; gap: 1rem; }
-#plain-view .notes-form { margin-top: 1.5rem; }
 #plain-view.admin li { display: flex; gap: 1rem; align-items: center; }
 #plain-view.admin .note { flex: none; }
 /* The island's HTML layers belong to the island: gone in the plain view. */

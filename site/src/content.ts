@@ -7,6 +7,8 @@ export interface WorkEntry {
   dates: string;
   /** Markdown-style, like `about`: blank lines between paragraphs, [text](url) for links. */
   description: string;
+  /** On the island, in place of `description`: a line or two. Leave out to use `description`. */
+  short?: string;
 }
 
 export interface LinkEntry {

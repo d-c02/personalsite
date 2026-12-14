@@ -1,0 +1,15 @@
+# build.py's intermediate files (the output goes to site/public/games/)
+.build/
+# Visual Studio build output and caches in the uploaded game folders
+.vs/
+x64/
+Debug/
+Release/
+*.obj
+*.pdb
+*.ilk
+*.ipch
+*.tlog
+*.idb
+*.exe
+*.user

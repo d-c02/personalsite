@@ -93,7 +93,7 @@ export async function createFirepit(
   const clouds = work.map((w) => {
     const el = document.createElement("div");
     el.className = "firepit-cloud";
-    el.innerHTML = `<h3>${escapeHtml(w.role)}</h3><p class="meta">${escapeHtml(w.org)} · ${escapeHtml(w.dates)}</p>${markdown(w.description)}`;
+    el.innerHTML = `<h3>${escapeHtml(w.role)}</h3><p class="meta">${escapeHtml(w.org)} · ${escapeHtml(w.dates)}</p>${markdown(w.short ?? w.description)}`;
     Object.assign(el.style, {
       width: `${cloudW}px`,
       padding: `${TEXT_INSET.top * CLOUD_CSS_PX}px ${cloudW * TEXT_INSET.side}px ${TEXT_INSET.bottom * CLOUD_CSS_PX}px`,

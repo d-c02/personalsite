@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  /* The canvas keeps the game's resolution; CSS scales it to fit, letterboxed. */
+  #canvas { position: absolute; inset: 0; margin: auto; display: block; max-width: 100%; max-height: 100%;
+            aspect-ratio: {{WIDTH}} / {{HEIGHT}}; width: 100%; height: auto; outline: none; }
+  @media (min-aspect-ratio: {{WIDTH}} / {{HEIGHT}}) { #canvas { width: auto; height: 100%; } }
+  #start { position: absolute; inset: 0; display: grid; place-items: center; border: 0; background: #222034;
+           color: #fbf236; font: 1.5rem monospace; cursor: pointer; }
+  #start:disabled { color: #847e87; cursor: progress; }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="{{WIDTH}}" height="{{HEIGHT}}" tabindex="-1"></canvas>
+<!-- Browsers keep sound off until a click, so the game starts on one. -->
+<button id="start" disabled>Loading…</button>
+<script>
+  const start = document.getElementById("start");
+  const canvas = document.getElementById("canvas");
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  // The game cancels the click's default (so it doesn't select text), which also stops the
+  // browser moving keyboard focus here. Without this, after a click elsewhere on the island,
+  // keys (Escape included) would go to the island instead of the game.
+  canvas.addEventListener("pointerdown", () => canvas.focus());
+  var Module = {
+    canvas,
+    // The game closed its window (e.g. its Quit button): the island closes the TV.
+    onWindowClosed() {
+      if (parent !== window) parent.postMessage("game-closed", location.origin);
+    },
+    onRuntimeInitialized() {
+      start.disabled = false;
+      start.textContent = "Click to play";
+    },
+    setStatus(text) { if (text && start.disabled) start.textContent = text.replace(/\(.*\)/, "").trim() || "Loading…"; },
+  };
+  start.addEventListener("click", () => {
+    start.remove();
+    canvas.focus();
+    Module.callMain([]);
+  });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

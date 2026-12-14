@@ -29,9 +29,6 @@ async function setIsland(on: boolean) {
   hub?.setActive(on);
 }
 
-// The plain view's notes come from the API, so they're filled in here.
-import("./notes/plain").then((m) => m.startPlainNotes($("notes")));
-
 toggle.onclick = () => setIsland(!document.body.classList.contains("island"));
 toggle.hidden = !webgl;
 setIsland(webgl && !reducedMotion);

@@ -28,8 +28,22 @@ function plainView(): Plugin {
   };
 }
 
+// The dev server answers a folder URL like /games/<slug>/ with the island's index.html
+// (Cloudflare Pages and `vite preview` serve the folder's own). Point it at the game's page.
+function gamePages(): Plugin {
+  return {
+    name: "game-pages",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/games\/[^/?]+\/(\?|$)/.test(req.url)) req.url = req.url.replace(/\/(\?|$)/, "/index.html$1");
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [plainView()],
+  plugins: [plainView(), gamePages()],
   build: {
     rollupOptions: {
       // Multi-page: add more HTML entries here as needed.

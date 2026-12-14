@@ -51,11 +51,6 @@ export function renderPlain(c: SiteContent): string {
       <h2>Games</h2>
       <ul>${games}</ul>
     </section>
-    <section id="notes">
-      <h2>Notes</h2>
-      <p>Leave a note: draw something.</p>
-      <noscript><p>Notes need JavaScript.</p></noscript>
-    </section>
     <section>
       <h2>Links</h2>
       <ul>${links}</ul>
