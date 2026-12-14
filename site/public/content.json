@@ -1,47 +1,46 @@
 {
-  "name": "TODO: your name",
-  "about": "TODO: a paragraph about yourself, with [a link](https://example.com).\n\nTODO: another paragraph.",
-  "resume": "/resume.pdf",
+  "name": "Dylan Cassidy",
+  "about": "Versatile software engineer with proven success addressing business-critical optimization challenges within foundational software systems powering enterprise-level applications and services. Partners closely with business and technical teams to develop effective solutions for improving system performance, efficiency, and reliability, driving end-user value across the software development lifecycle.\n\nBuilds game engines and systems as a solo developer and within rapid-development, collaborative environments, leveraging object-oriented and MVC design frameworks to deliver engaging web-based applications and experiences.\n\nEvaluated and validated the Xilinx ZCU-102 secure load and boot functionality of a real-time embedded architecture as part of a Pratt & Whitney-sponsored initiative, determining the viability of digital signature schemes submitted to the NIST Post-Quantum Cryptography project.\n\nCore competencies: Optimization Algorithm Development, Cross-Functional Collaboration, Data Processing & Conversion, API Development & Integration, Collaborative Code Review, Vulnerability Assessments, Source Code Management & Version Control, Process Automation.\n\nLanguages: C, C++, C#, Python, Rust, R, Java, Visual Basic, Scheme, Scala, RISC-V Assembly, Go, JavaScript.\n\nDevelopment environments: AWS, Jupyter Notebook, Visual Studio, Vitis. DevOps applications: Git, Perforce, Apache Subversion, Jira. AI-assisted development: VS Code, Windsurf, Claude.\n\nEducation: University of Connecticut. BS, Computer Science – Emphasis in Algorithms & Theory; BA, Applied Mathematics; BA, Mandarin Chinese.\n\nCertified AWS Solutions Architect.",
   "work": [
     {
-      "role": "TODO: role 1",
-      "org": "TODO: organization",
-      "dates": "TODO: dates",
-      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+      "role": "Software Engineer – API Platform Engineering",
+      "org": "Capital One",
+      "dates": "2025 – 2026 · Richmond, VA",
+      "description": "Strengthened the backend architecture of enterprise-scale internal tools, partnering with cross-functional teams to ensure the responsiveness and stability of modern cloud applications used by hundreds of engineers across the organization.\n\nTechnology stack: AWS Glue & S3, Python, Scala, Golang, JavaScript.\n\nImplemented and managed REST API endpoints streamlining the design and development of new features, contributing to modern end-user experiences across business-critical systems.\n\nOwned the design of an automated dataset conversion utility, accelerating the intake, formatting, and delivery of sensitive customer records by hundreds of hours."
     },
     {
-      "role": "TODO: role 2",
-      "org": "TODO: organization",
-      "dates": "TODO: dates",
-      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+      "role": "Software Engineer – Radar Simulation",
+      "org": "Lockheed Martin",
+      "dates": "2024 – 2025 · Liverpool, NY",
+      "description": "Designed, developed, and tested software solutions supporting the stability and functionality of the ARTS-V3 radar threat detection software, collaborating across teams to inform new feature development and resolve complex defects.\n\nTechnology stack: C++, Subversion, Git, Python.\n\nIdentified and corrected programming errors within the system’s signal processing functionality, improving output precision and data integrity.\n\nAutomated software shipping processes while remaining compliant with federal privacy regulations, creating Python-based command-line utilities removing sensitive information to significantly improve team productivity."
     },
     {
-      "role": "TODO: role 3",
-      "org": "TODO: organization",
+      "role": "Software Engineer Intern",
+      "org": "Bentley Systems",
       "dates": "TODO: dates",
-      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+      "description": "Improved the performance of Bentley Systems’ SewerGEMS hydraulics models, evaluating and updating code within user models to accelerate calculation times by 5x."
     },
     {
-      "role": "TODO: role 4",
-      "org": "TODO: organization",
+      "role": "Research Intern – Bioinformatics & Computational Genomics",
+      "org": "UConn Health",
       "dates": "TODO: dates",
-      "description": "TODO: what you did there, as much as it takes.\n\nTODO: another paragraph, with [a link](https://example.com) if you like."
+      "description": "TODO: what you did there."
     }
   ],
   "links": [
     {
       "label": "GitHub",
-      "url": "https://github.com/TODO",
+      "url": "https://github.com/d-c02",
       "icon": "icon-github"
     },
     {
       "label": "LinkedIn",
-      "url": "https://www.linkedin.com/in/TODO",
+      "url": "https://www.linkedin.com/in/dylan-cassidy-1308a2211/",
       "icon": "icon-linkedin"
     },
     {
       "label": "Email",
-      "url": "mailto:TODO",
+      "url": "mailto:dylancassidy314@gmail.com",
       "icon": "icon-email"
     }
   ],

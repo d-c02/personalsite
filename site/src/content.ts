@@ -31,7 +31,6 @@ export interface SiteContent {
   name: string;
   /** Markdown-style: blank lines between paragraphs, [text](url) for links. */
   about: string;
-  resume: string;
   work: WorkEntry[];
   links: LinkEntry[];
   games: GameEntry[];

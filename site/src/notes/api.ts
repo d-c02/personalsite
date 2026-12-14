@@ -2,7 +2,7 @@
 import { paint } from "./paint";
 import type { Note, NotesPage } from "./shared";
 
-/** A page of approved notes, or null if the API can't be reached. */
+/** A page of notes, or null if the API can't be reached. */
 export async function fetchNotes(page: number): Promise<NotesPage | null> {
   try {
     const r = await fetch(`/api/notes?page=${page}`);
@@ -12,7 +12,7 @@ export async function fetchNotes(page: number): Promise<NotesPage | null> {
   }
 }
 
-/** Leave a note. Resolves to an error message, or null once it's in the queue. */
+/** Leave a note. Resolves to an error message, or null once it's up. */
 export async function postNote(note: { drawing: string; website: string }): Promise<string | null> {
   try {
     const r = await fetch("/api/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
@@ -33,4 +33,4 @@ export function noteElement(n: Pick<Note, "drawing">) {
   return el;
 }
 
-export const THANKS = "Thanks! Your note will appear once it's approved.";
+export const THANKS = "Thanks! Your note is up.";

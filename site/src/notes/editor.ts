@@ -19,7 +19,8 @@ export function createEditor() {
   const website = el.querySelector<HTMLInputElement>(".note-website")!;
   const inks = [...el.querySelectorAll<HTMLButtonElement>(".note-ink")];
 
-  let drawing = blankDrawing();
+  let pixels = [...blankDrawing()]; // one character each, joined into the drawing
+  const show = () => paint(canvas, pixels.join(""));
   let ink = 1;
   const pickInk = (i: number) => {
     ink = i;
@@ -27,13 +28,16 @@ export function createEditor() {
   };
   inks.forEach((b) => (b.onclick = () => pickInk(Number(b.dataset.ink))));
   pickInk(1);
-  el.querySelector<HTMLButtonElement>(".note-clear")!.onclick = () => paint(canvas, (drawing = blankDrawing()));
+  const reset = () => {
+    pixels = [...blankDrawing()];
+    show();
+  };
+  el.querySelector<HTMLButtonElement>(".note-clear")!.onclick = reset;
 
   // Drawing: every canvas pixel the pointer passes over while pressed.
   let last: [number, number] | null = null;
   const dot = (x: number, y: number) => {
-    const i = y * SIZE + x;
-    drawing = drawing.slice(0, i) + ink + drawing.slice(i + 1);
+    pixels[y * SIZE + x] = String(ink);
   };
   const at = (e: PointerEvent): [number, number] => {
     const r = canvas.getBoundingClientRect();
@@ -46,7 +50,7 @@ export function createEditor() {
     const steps = Math.max(Math.abs(x - x0), Math.abs(y - y0), 1); // no gaps when moving fast
     for (let s = 0; s <= steps; s++) dot(Math.round(x0 + ((x - x0) * s) / steps), Math.round(y0 + ((y - y0) * s) / steps));
     last = [x, y];
-    paint(canvas, drawing);
+    show();
   };
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
@@ -57,12 +61,11 @@ export function createEditor() {
   canvas.addEventListener("pointerup", () => (last = null));
   canvas.addEventListener("pointercancel", () => (last = null));
 
-  const reset = () => paint(canvas, (drawing = blankDrawing()));
   reset();
   return {
     el,
     /** The note as the API takes it. */
-    value: () => ({ drawing, website: website.value }),
+    value: () => ({ drawing: pixels.join(""), website: website.value }),
     reset,
   };
 }

@@ -3,13 +3,13 @@
 // it, and clicking anywhere then zooms back out to the board. Clicking the pad of
 // blanks beside them brings up a note to draw on, which is posted by dragging it
 // onto the board (dropped anywhere else, it goes back on the pad, kept as it was).
-// Posted notes wait for approval (functions/api/notes.ts). Clicking off the board
+// Posted notes go straight up, newest first (functions/api/notes.ts). Clicking off the board
 // zooms out (see hub.ts).
 import * as THREE from "three";
 import { fetchNotes, postNote, THANKS } from "../notes/api";
 import { createEditor } from "../notes/editor";
 import { paint } from "../notes/paint";
-import { PER_PAGE, SIZE, type NotesPage } from "../notes/shared";
+import { PER_PAGE, type NotesPage } from "../notes/shared";
 import type { AreaView } from "./hub";
 import { nightify, type NightMap } from "./night";
 import { TEXELS_PER_UNIT } from "./pixels";
@@ -20,11 +20,12 @@ export const BOARD_AREA = "area-4";
 // Art: sprites/board/<name>.png. Places in art pixels on board.png, from its bottom left.
 const BOIL_FRAMES = 2;
 const COLUMNS = 7; // PER_PAGE / COLUMNS rows
-const SLOT = { x: 20, top: 178, step: 40, rowStep: 40 }; // the top-left note's corner, and the spacing; a note is SIZE art pixels square
+const SLOT = { x: 20, top: 178, step: 40, rowStep: 40 }; // the top-left note's corner, and the spacing
 const PAD = { x: 322, y: 136 };
 const CORK = { x: 8, y: 40, w: 296, h: 192 }; // where a note can be dropped
 const PAGER = { x: 16, y: 44, w: 280, h: 30 }; // the page controls, under the notes
 const MARGIN = 0.5; // round the board when zoomed in
+const NOTE_PX = 32; // a note's width in art pixels: its drawing is finer than the art
 const NOTE_MARGIN = 4; // art pixels round a note when zoomed in on it
 // HTML is laid out at this many CSS pixels per art pixel, then scaled to fit.
 const PAGER_CSS_PX = 4;
@@ -52,8 +53,8 @@ export async function createBoard(
   const group = new THREE.Group();
   const boardMesh = flat(boardArt, 0, 0, 0);
   const padMesh = flat(padArt, PAD.x, PAD.y, 0.01);
-  // Each note is its drawing, painted onto its own small texture, one texel per drawing pixel.
-  const noteSize = units(SIZE);
+  // Each note is its drawing, painted onto its own texture, one texel per drawing pixel.
+  const noteSize = units(NOTE_PX);
   const slots = Array.from({ length: PER_PAGE }, (_, i) => {
     const canvas = document.createElement("canvas");
     const t = new THREE.CanvasTexture(canvas);
@@ -193,6 +194,7 @@ export async function createBoard(
     } else {
       editor.reset();
       say(THANKS);
+      show(0); // there it is, newest first
     }
   });
   draft.addEventListener("pointercancel", () => {

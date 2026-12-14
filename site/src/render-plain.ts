@@ -38,7 +38,6 @@ export function renderPlain(c: SiteContent): string {
   return `
     <header>
       <h1>${esc(c.name)}</h1>
-      <p><a href="${esc(c.resume)}">Resume (PDF)</a></p>
     </header>
     <section>
       <h2>About</h2>
@@ -54,7 +53,7 @@ export function renderPlain(c: SiteContent): string {
     </section>
     <section id="notes">
       <h2>Notes</h2>
-      <p>Leave a note: draw something. Notes appear once I've approved them.</p>
+      <p>Leave a note: draw something.</p>
       <noscript><p>Notes need JavaScript.</p></noscript>
     </section>
     <section>

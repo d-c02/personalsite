@@ -1,5 +1,5 @@
-// GET /api/notes?page=N: approved notes, newest first, PER_PAGE at a time.
-// POST /api/notes {drawing, website}: leave a note, to wait for approval.
+// GET /api/notes?page=N: notes, newest first, PER_PAGE at a time.
+// POST /api/notes {drawing, website}: leave a note; it goes straight up.
 // `website` is a honeypot: hidden from people, so only bots fill it in.
 import { PER_PAGE, problem, type Note, type NotesPage } from "../../src/notes/shared";
 import type { Env } from "../env";
@@ -7,12 +7,12 @@ import type { Env } from "../env";
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
-  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM notes WHERE status = 'approved'").first<number>("n");
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM notes").first<number>("n");
   const pages = Math.max(1, Math.ceil((count ?? 0) / PER_PAGE));
   const asked = Number(new URL(request.url).searchParams.get("page"));
   const page = Number.isInteger(asked) ? Math.min(Math.max(asked, 0), pages - 1) : 0;
   const { results } = await env.DB.prepare(
-    "SELECT id, drawing, created FROM notes WHERE status = 'approved' ORDER BY created DESC, id DESC LIMIT ? OFFSET ?",
+    "SELECT id, drawing, created FROM notes ORDER BY created DESC, id DESC LIMIT ? OFFSET ?",
   )
     .bind(PER_PAGE, page * PER_PAGE)
     .all<Note>();

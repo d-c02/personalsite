@@ -37,7 +37,7 @@ const BOIL_FRAMES = 2;
 const PIECES = ["back-wall", "side-wall", "post", "board", "poster", "counter-front", "counter-top", "counter-side", "awning", "valance", "sign", "chimney"] as const;
 
 /** "real": the photo as it is. "db32": shrunk to the poster's pixels and the palette. */
-const PHOTO: "real" | "db32" = "db32";
+const PHOTO: "real" | "db32" = "real";
 const PHOTO_URL = "/sprites/photo.jpg";
 /** Toys: sprites/<name>.png (square frames, top to bottom: the animation, then a boiled copy
  * of its first frame for when it's resting) and sounds/<name>.wav. */

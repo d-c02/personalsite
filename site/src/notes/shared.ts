@@ -2,7 +2,7 @@
 // site, the admin page and the API (functions/api/). A drawing is SIZE × SIZE
 // pixels, row by row, one character each: "0" is bare paper, "1"… an index into INKS.
 
-export const SIZE = 32;
+export const SIZE = 128;
 export const PER_PAGE = 21; // notes on the board at once
 export const PAPER = "#fbf236";
 export const INKS = ["#222034", "#ac3232", "#5b6ee1", "#6abe30"]; // DB32 black, red, blue, green

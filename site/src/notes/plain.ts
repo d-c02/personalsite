@@ -1,4 +1,4 @@
-// The plain view's notes section: approved notes a page at a time, and a form to leave one.
+// The plain view's notes section: notes a page at a time, and a form to leave one.
 import { fetchNotes, noteElement, postNote, THANKS } from "./api";
 import { createEditor } from "./editor";
 
@@ -36,7 +36,10 @@ export async function startPlainNotes(section: HTMLElement) {
     status.textContent = "Posting…";
     const error = await postNote(editor.value());
     status.textContent = error ?? THANKS;
-    if (!error) editor.reset();
+    if (!error) {
+      editor.reset();
+      show(0); // there it is, newest first
+    }
   };
   await show(0);
 }
