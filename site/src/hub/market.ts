@@ -31,7 +31,7 @@ const STEAM = { every: 0.9, life: 2.4, rise: 0.8, drift: 0.3 }; // seconds, seco
 /** Where the photo goes on the poster art, in its pixels from the top left. */
 const PHOTO_RECT: Rect = { x: 7, y: 11, w: 34, h: 34 };
 /** Zoomed in, this width at the front posts fills the screen, centred at this height. */
-const VIEW = { y: 3.3, w: 10.4 };
+const VIEW = { y: 3.3, w: 10.4, h: 6.2 }; // h: board top to counter, kept in view on wide screens
 // Every piece and item boils on two frames, like the rest of the art (the board's text doesn't).
 const BOIL_FRAMES = 2;
 const PIECES = ["back-wall", "side-wall", "post", "board", "poster", "counter-front", "counter-top", "counter-side", "awning", "valance", "sign", "chimney"] as const;
@@ -170,7 +170,7 @@ export async function createMarket(
   );
   const sign = flat(art.sign, SIGN_X, counter.h, ITEMS.z);
 
-  group.userData.view = { center: new THREE.Vector3(0, VIEW.y, 0), w: VIEW.w, h: 0, cover: true };
+  group.userData.view = { center: new THREE.Vector3(0, VIEW.y, 0), w: VIEW.w, h: VIEW.h, cover: true };
 
   // HTML layer, kept over the art while zoomed in.
   const ui = document.createElement("div");

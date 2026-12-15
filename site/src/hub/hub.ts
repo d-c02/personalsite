@@ -60,7 +60,7 @@ async function texture(url: string) {
 }
 
 /** Area view when zoomed in: `center` (in the area's own space) and the size to frame, either all
- * of it on screen (`cover` false) or filling the screen (`cover` true, overflow cut off). */
+ * of it on screen (`cover` false), or filling the screen width with at least `h` still in view (`cover` true). */
 export type AreaView = { center: THREE.Vector3; w: number; h: number; cover: boolean };
 
 /** Plane sized to its texture at TEXELS_PER_UNIT, swapping to night colours with `night`. */
@@ -415,7 +415,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   function frameView(m: THREE.Object3D, view: AreaView) {
     const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const fitH = view.h / 2 / tanV, fitW = view.w / 2 / (tanV * camera.aspect);
-    goal.radius = view.cover ? Math.min(fitW, fitH || Infinity) : Math.max(fitW, fitH) / ZOOM_FILL;
+    goal.radius = view.cover ? Math.max(fitW, fitH) : Math.max(fitW, fitH) / ZOOM_FILL;
     goal.center.copy(view.center).applyAxisAngle(THREE.Object3D.DEFAULT_UP, goal.yaw).add(m.position);
   }
 
