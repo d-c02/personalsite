@@ -25,6 +25,7 @@ const ORBIT_RADIUS = 75; // overview distance; pulled back further if the island
 const ZOOM_FILL = 0.9; // zoomed in, the area's sprite fills this much of the screen
 const ORBIT_PITCH = THREE.MathUtils.degToRad(6); // low enough to see the horizon
 const FOV = 30;
+const TOP_MARGIN_DEG = 1.5; // sky kept above the lighthouse top in the overview
 const DRAG_RAD_PER_PX = 0.008;
 const DRAG_THRESHOLD_PX = 5;
 // Sun and moon direction: degrees above the horizon, and clockwise from
@@ -306,17 +307,26 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   };
 
   // Overview distance: ORBIT_RADIUS, or further on narrow screens so the island fits.
+  // Overview lift: camera and the point it looks at raised together, just enough for the lighthouse top to fit.
   const islandSize = new THREE.Box3().setFromObject(island).getSize(new THREE.Vector3());
+  const lighthouseTop = new THREE.Box3().setFromObject(lighthouse.group).max.y;
   let overview = ORBIT_RADIUS;
+  let lift = 0;
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     const halfHFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.aspect);
     const fit = (islandSize.x * 0.55) / Math.tan(halfHFov) + islandSize.z / 2;
-    if (goal.radius === overview) goal.radius = cur.radius = Math.max(ORBIT_RADIUS, fit);
+    const atOverview = goal.radius === overview;
     overview = Math.max(ORBIT_RADIUS, fit);
-    sight.measure(overview * Math.cos(ORBIT_PITCH), overview * Math.sin(ORBIT_PITCH));
+    const topRoom = Math.tan(THREE.MathUtils.degToRad(FOV / 2 - TOP_MARGIN_DEG) - ORBIT_PITCH);
+    lift = Math.max(0, lighthouseTop - overview * (Math.sin(ORBIT_PITCH) + Math.cos(ORBIT_PITCH) * topRoom));
+    if (atOverview) {
+      goal.radius = cur.radius = overview;
+      goal.center.y = cur.center.y = lift;
+    }
+    sight.measure(overview * Math.cos(ORBIT_PITCH), overview * Math.sin(ORBIT_PITCH) + lift);
     // Night dither cells match the sun's pixels on screen.
     const halfH = SUN_DISTANCE * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     nightState.nightCellPx.value = Math.max(1, canvas.height / (2 * halfH * TEXELS_PER_UNIT));
@@ -412,7 +422,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   /** Zoom back out to the whole island. */
   function unfocus() {
     goal.radius = overview;
-    goal.center.set(0, 0, 0);
+    goal.center.set(0, lift, 0);
     focused = null;
     onSelect(null);
   }
