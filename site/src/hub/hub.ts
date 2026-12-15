@@ -25,7 +25,7 @@ const ORBIT_RADIUS = 75; // overview distance; pulled back further if the island
 const ZOOM_FILL = 0.9; // zoomed in, the area's sprite fills this much of the screen
 const ORBIT_PITCH = THREE.MathUtils.degToRad(6); // low enough to see the horizon
 const FOV = 30;
-const TOP_MARGIN_DEG = 1.5; // sky kept above the lighthouse top in the overview
+const OVERVIEW_HEIGHT_FILL = 0.6; // share of the screen height from the ground to the lighthouse top
 const DRAG_RAD_PER_PX = 0.008;
 const DRAG_THRESHOLD_PX = 5;
 // Sun and moon direction: degrees above the horizon, and clockwise from
@@ -124,7 +124,7 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
   // Sun and moon: fixed in a world direction, like the sky, kept SUN_DISTANCE
   // from the camera so they never get nearer or further. Cut off at the
   // horizon (camera eye level) as they set. Their own colours, never swapped.
-  const SUN_DISTANCE = ORBIT_RADIUS; // same pixel scale as the island at full view
+  const SUN_DISTANCE = 75; // sets the sun and moon pixel size (and the night dither cells)
   const horizonClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const body = (s: Sheet) =>
     new THREE.Mesh(
@@ -306,22 +306,22 @@ export async function startHub(canvas: HTMLCanvasElement, content: SiteContent, 
     distant.update(performance.now() / 1000, camera.position);
   };
 
-  // Overview distance: ORBIT_RADIUS, or further on narrow screens so the island fits.
-  // Overview lift: camera and the point it looks at raised together, just enough for the lighthouse top to fit.
+  // Overview: framed on the island from the ground to the lighthouse top. Close as
+  // ORBIT_RADIUS, pulled back until the island's width and that height both fit,
+  // looking at the middle of that height (camera and target raised together).
   const islandSize = new THREE.Box3().setFromObject(island).getSize(new THREE.Vector3());
   const lighthouseTop = new THREE.Box3().setFromObject(lighthouse.group).max.y;
+  const lift = lighthouseTop * 0.4; // a little below the middle: the island's front edge is lower on screen than its centre
   let overview = ORBIT_RADIUS;
-  let lift = 0;
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    const halfHFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.aspect);
-    const fit = (islandSize.x * 0.55) / Math.tan(halfHFov) + islandSize.z / 2;
+    const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const fitW = (islandSize.x * 0.55) / (tanV * camera.aspect) + islandSize.z / 2;
+    const fitH = lighthouseTop / (2 * tanV * OVERVIEW_HEIGHT_FILL);
     const atOverview = goal.radius === overview;
-    overview = Math.max(ORBIT_RADIUS, fit);
-    const topRoom = Math.tan(THREE.MathUtils.degToRad(FOV / 2 - TOP_MARGIN_DEG) - ORBIT_PITCH);
-    lift = Math.max(0, lighthouseTop - overview * (Math.sin(ORBIT_PITCH) + Math.cos(ORBIT_PITCH) * topRoom));
+    overview = Math.max(ORBIT_RADIUS, fitW, fitH);
     if (atOverview) {
       goal.radius = cur.radius = overview;
       goal.center.y = cur.center.y = lift;
